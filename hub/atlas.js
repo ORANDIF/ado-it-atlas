@@ -169,7 +169,7 @@ const Store={COLL:'it-atlas',DOC:'state',svc:null,timer:null,last:'',blocked:fal
 window.addEventListener('beforeunload',()=>Store.flush());
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) Store.flush(); });
 
-const ui={appGroup:false,scope:'portfolio',app:'web',env:'prod',overlay:'health',detail:'comp',infra:false,exp:new Set(),sel:null,hover:null,pos:{},view:{x:0,y:0,k:1},hintOff:false,sqlOpen:false,pendingPan:null,inv:{q:'',type:'',h:'',unm:false},imp:{csv:'',res:null},bulk:null,stype:{},appq:'',edit:false,pal:{q:'',k:'all'},armed:null,invF:new Set(),invSort:{k:'name',d:1},appF:new Set(),appSort:{k:'name',d:1},appGroup:false,shut:new Set()};
+const ui={appGroup:false,scope:'portfolio',app:'web',env:'prod',overlay:'health',detail:'comp',infra:false,exp:new Set(),sel:null,hover:null,pos:{},view:{x:0,y:0,k:1},hintOff:false,sqlOpen:false,pendingPan:null,inv:{q:'',type:'',h:'',unm:false},imp:{csv:'',res:null},aimp:{csv:'',res:null},bulk:null,stype:{},appq:'',edit:false,pal:{q:'',k:'all'},armed:null,invF:new Set(),invSort:{k:'name',d:1},appF:new Set(),appSort:{k:'name',d:1},appGroup:false,shut:new Set()};
 const ci=name=>state.cis.find(c=>c.name===name);
 const curApp=()=>state.apps.find(a=>a.id===ui.app)||state.apps[0];
 const attDays=a=>a.attested?daysAgo(a.attested):null;
@@ -207,6 +207,9 @@ function viewSettings(){
   '<div class="setrow"><label>Logo</label><div><div class="gap"><label class="btn" for="set-logo">Upload logo</label><input type="file" id="set-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>'+(b.logo?'<button class="btn" data-act="logo-clear">Remove logo</button>':'')+'</div><div class="muted hlp">PNG, JPG, SVG or WebP. It is scaled down to fit the navigation and shown directly in the navigation at 30 px high with no frame.</div></div></div>'+
   '<div class="setrow"><label>Preview</label><div><div class="brandprev"><div class="brand" id="brand-prev">'+brandInner(b)+'</div></div></div></div>'+
   '<div class="bar" style="margin:14px 0 0"><button class="btn" data-act="brand-reset">Reset to default</button></div></div>'+
+  '<div class="setcard" style="margin-top:18px"><h2>Application fields</h2><p class="muted" style="margin:0 0 12px">Add your own columns to applications, for example Cost centre or Vendor. They appear in the application form, the list, the details panel and the import template.</p>'+
+  (appFields().length?'<div class="list">'+appFields().map(f=>'<div class="row"><span><b>'+esc(f.label)+'</b></span><button class="btn sm" data-act="field-rm-ask" data-v="'+esc(f.key)+'">Remove</button></div>').join('')+'</div>':'<div class="muted" style="margin-bottom:10px">No extra fields yet.</div>')+
+  '<div class="gap" style="margin-top:12px"><input class="inp" id="new-field" maxlength="30" placeholder="Field name, e.g. Cost centre" autocomplete="off" aria-label="New field name"><button class="btn" data-act="field-add">Add field</button></div></div>'+
   '<div class="setcard" style="margin-top:18px"><h2>Data</h2><p class="muted" style="margin:0 0 12px">Everything is stored in this Azure DevOps collection (Extension Data Service) and shared with everyone who can open IT ATLAS. <span id="savestat" class="stbar"></span></p>'+
   '<div class="gap"><button class="btn" data-act="data-export">Download backup (JSON)</button><label class="btn" for="restore-file">Restore from backup</label><input type="file" id="restore-file" accept=".json,application/json" hidden>'+'</div></div>'+
   '<div class="setcard" style="margin-top:18px"><h2>Sample data</h2><p class="muted" style="margin:0 0 12px">'+(state.demo
@@ -228,16 +231,16 @@ function setLogo(file){
 }
 
 /* ---------- routing and shell ---------- */
-const ROUTES=['map','applications','inventory','import','mapping','settings'];
+const ROUTES=['map','applications','inventory','import','appimport','mapping','settings'];
 const route=()=>{const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map';};
 function rail(){
   const r=route(); setTimeout(applyBrand,0);
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
     `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
-    `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
+    `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
-const RLAB={inventory:['Explore','CI inventory'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
+const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
 const crumbHTML=r=>'<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
 function render(){
   applyBrand(); rail(); closeDrawer(); buildDatalists();
@@ -245,11 +248,12 @@ function render(){
   m.className=r==='map'?'mapmode':'ado';
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
-  m.innerHTML=(r==='map'||r==='applications'?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,mapping:viewMapping,settings:viewSettings})[r]();
+  m.innerHTML=(r==='map'||r==='applications'?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings})[r]();
   if(r==='map') afterMap();
   if(r==='inventory') renderInvTable();
   if(r==='applications') renderAppList();
   if(r==='import') renderImpOut();
+  if(r==='appimport') renderAppImpOut();
   if(r==='mapping') renderPal();
   if(r!=='map') m.scrollTop=0;
   Store.touch();
@@ -322,9 +326,9 @@ const hrs=t=>parseFloat(t)||0;
 const APPF=[['crit','Critical',a=>a.crit==='Critical'],['high','High',a=>a.crit==='High'],['eol','Has EOL',a=>appStats(a).eol>0],['eos','EOS ≤ 90d',a=>appStats(a).soon>0],['seen','Not seen',a=>appStats(a).seen>0],['nodr','Missing DR',a=>{const s=appStats(a);return s.dr<s.total;}]];
 const APPK={name:a=>a.name,service:a=>a.service,crit:a=>CRO[a.crit]??9,owner:a=>a.owner,rto:a=>hrs(a.rto),data:a=>a.dataClass,cis:a=>appStats(a).n,eol:a=>appStats(a).eol,eos:a=>appStats(a).soon,seen:a=>appStats(a).seen,dr:a=>{const s=appStats(a);return s.total?s.dr/s.total:1;},health:a=>{const s=appStats(a);return s.eol+s.seen+s.soon;}};
 const CRO={Critical:0,High:1,Medium:2,Low:3};
-function appCols(){ return [['Application','name'],...(ui.appGroup?[]:[['Business service','service']]),['Criticality','crit'],['Owner','owner'],['RTO','rto'],['Data class','data'],['CIs','cis','r'],['EOL','eol','r'],['EOS ≤ 90d','eos','r'],['Not seen','seen','r'],['With DR','dr'],['CI health','health']]; }
+function appCols(){ return [['Application','name'],...(ui.appGroup?[]:[['Business service','service']]),['Criticality','crit'],['Owner','owner'],['RTO','rto'],['Data class','data'],...appFields().map(f=>[f.label,'cf:'+f.key]),['CIs','cis','r'],['EOL','eol','r'],['EOS ≤ 90d','eos','r'],['Not seen','seen','r'],['With DR','dr'],['CI health','health']]; }
 const SORTI='<svg class="sa" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8M2.5 6.5L6 10l3.5-3.5"/></svg>';
-function appHead(){ return '<tr>'+appCols().map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.appSort.k===k?' on '+(ui.appSort.d>0?'asc':'desc'):'')+'" data-act="app-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+l+'"><span>'+l+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
+function appHead(){ return '<tr>'+appCols().map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.appSort.k===k?' on '+(ui.appSort.d>0?'asc':'desc'):'')+'" data-act="app-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+esc(l)+'"><span>'+esc(l)+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
 function appChips(){
   const on=ui.appF; 
   return '<span class="fl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters</span>'+
@@ -333,7 +337,7 @@ function appChips(){
 }
 function viewApplications(){
   return '<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
-  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><button class="cbtn" data-act="open-portfolio">'+ico('graph',16)+'Service map</button></div>'+
+  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><a class="cbtn" href="#appimport">Import</a><button class="cbtn" data-act="open-portfolio">'+ico('graph',16)+'Service map</button></div>'+
   '<div class="fbar">'+searchHTML('app-q',STYPES,ui.appq)+'<span class="sp"></span><span class="muted" id="app-count"></span></div>'+
   '<div class="fchips" id="app-chips">'+appChips()+'</div>'+
   '<div class="alist-wrap"><table class="alist compact"><thead id="app-head">'+appHead()+'</thead><tbody id="app-body"></tbody></table></div>';
@@ -343,7 +347,7 @@ function renderAppList(){
   const body=$('#app-body'); if(!body) return;
   const q=ui.appq.trim().toLowerCase(), ty=ui.stype['app-q']||'all', nc=appCols().length;
   let found=state.apps.filter(a=>[...ui.appF].every(id=>APPF.find(f=>f[0]===id)[2](a))).map(a=>({a,m:appMatch(a,q,ty)})).filter(x=>x.m.ok);
-  const sk=APPK[ui.appSort.k]||APPK.name; found.sort((x,y)=>ui.appSort.d*cmp(sk(x.a),sk(y.a))||x.a.name.localeCompare(y.a.name));
+  const sk=APPK[ui.appSort.k]||(String(ui.appSort.k).startsWith('cf:')?(a=>fieldVal(a,ui.appSort.k.slice(3))):APPK.name); found.sort((x,y)=>ui.appSort.d*cmp(sk(x.a),sk(y.a))||x.a.name.localeCompare(y.a.name));
   $('#app-count').textContent=found.length+' of '+state.apps.length+' applications';
   const cnt=(n,cls)=>n?'<b class="'+cls+'">'+n+'</b>':'<span class="dash">–</span>';
   const row=({a,m})=>{
@@ -351,7 +355,7 @@ function renderAppList(){
     const soonDates=appCIs(a).map(ci).filter(c=>c&&health(c)==='soon').map(c=>lifecycle(c.os).date).sort();
     return '<tr class="arow" data-act="open-app" data-app="'+a.id+'" tabindex="0"><td><b class="an">'+esc(a.name)+'</b>'+(m.hits.length?'<small class="hits">Matches: '+esc(m.hits.slice(0,3).join(', '))+(m.hits.length>3?' +'+(m.hits.length-3):'')+'</small>':'')+'</td>'+
     (ui.appGroup?'':'<td>'+esc(a.service)+'</td>')+
-    '<td>'+critPill(a.crit)+'</td><td>'+esc(a.owner)+'</td><td>'+esc(a.rto)+'</td><td>'+esc(a.dataClass)+'</td><td class="r">'+s.n+'</td>'+
+    '<td>'+critPill(a.crit)+'</td><td>'+esc(a.owner)+'</td><td>'+esc(a.rto)+'</td><td>'+esc(a.dataClass)+'</td>'+appFields().map(f=>'<td>'+esc(fieldVal(a,f.key))+'</td>').join('')+'<td class="r">'+s.n+'</td>'+
     '<td class="r">'+cnt(s.eol,'bad')+'</td><td class="r">'+(s.soon?'<b class="mid">'+s.soon+'</b><small class="inl">'+soonDates[0]+'</small>':'<span class="dash">–</span>')+'</td><td class="r">'+cnt(s.seen,'mid')+'</td>'+
     '<td><span class="hcell '+drc+'">'+s.dr+' of '+s.total+'</span></td>'+
     '<td><div class="hcell">'+hbarHTML(appCIs(a))+'<span class="'+(s.eol?'bad':need?'mid':'okc')+'">'+(need?need+' to fix':'Healthy')+'</span></div></td></tr>';
@@ -706,7 +710,7 @@ function inspApp(id,overview){
   }
   return topH(esc(a.code)+' · '+esc(a.service),!overview)+chipH(lvlOf(r))+'<h2 class="big">'+esc(a.name)+'</h2>'+
   '<div class="prog"><span>CI health</span><b>'+pct+'% healthy</b></div>'+hbarHTML(names)+
-  tilesH([tile('Criticality',critPill(a.crit)),tile('Tier',esc(a.tier)),tile('Owner',esc(a.owner)),tile('RTO',esc(a.rto)),tile('Data class',esc(a.dataClass)),tile('Mapped',a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs')])+
+  tilesH([tile('Criticality',critPill(a.crit)),tile('Tier',esc(a.tier)),tile('Owner',esc(a.owner)),tile('RTO',esc(a.rto)),tile('Data class',esc(a.dataClass)),tile('Mapped',a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs'),...appFields().filter(f=>fieldVal(a,f.key)).map(f=>tile(esc(f.label),esc(fieldVal(a,f.key))))])+
   whyH(r)+go+(overview?'':impactBlock())+
   '<div class="bigbtns">'+(overview?'':'<button class="bigbtn primary" data-act="open-app" data-app="'+a.id+'">Open architecture</button>')+'<button class="bigbtn '+(overview?'primary':'tint')+'" data-act="edit-map" data-app="'+a.id+'">Edit mapping</button><button class="bigbtn tint" data-act="app-edit" data-app="'+a.id+'">Edit details</button></div>';
 }
@@ -767,7 +771,7 @@ const INVK=['Server','Network','Hypervisor'];
 const INVF=[['Server','Servers',c=>ckind(c)==='Server'],['Network','Network',c=>ckind(c)==='Network'],['Hypervisor','Hypervisors',c=>ckind(c)==='Hypervisor'],['eol','End of life',c=>health(c)==='eol'],['soon','EOL soon',c=>health(c)==='soon'],['seen','Not seen',c=>health(c)==='seen'],['unm','Unmapped',c=>c.type==='Server'&&!mappedTo(c.name).length]];
 const INVC=[['CI','name'],['IP address','ip'],['Zone','zone'],['OS / model','os'],['Health','health'],['Mapped to','mapped'],['Last seen','seen','r']];
 const INVKEY={name:c=>c.name,ip:c=>c.ip.split('.').map(n=>n.padStart(3,'0')).join('.'),zone:c=>zoneOf(c.ip),os:c=>c.os||'',health:c=>HORD[health(c)]??9,mapped:c=>[...new Set(mappedTo(c.name).map(x=>x.app.name))].join(', '),seen:c=>daysAgo(c.lastSeen)};
-function invHead(){ return '<tr>'+INVC.map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.invSort.k===k?' on '+(ui.invSort.d>0?'asc':'desc'):'')+'" data-act="inv-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+l+'"><span>'+l+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
+function invHead(){ return '<tr>'+INVC.map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.invSort.k===k?' on '+(ui.invSort.d>0?'asc':'desc'):'')+'" data-act="inv-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+esc(l)+'"><span>'+esc(l)+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
 function invChips(){
   const on=ui.invF;
   return '<span class="fl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters</span>'+
@@ -1096,7 +1100,7 @@ function emptyHTML(r){
 }
 function openAppDialog(id){
   const a=id?state.apps.find(x=>x.id===id):null, v=a||{name:'',service:'',owner:'',crit:'Medium',rto:'24 h',dataClass:'Internal',tier:'Tier 2'};
-  const sel=(idn,list,cur)=>'<select class="inp" id="'+idn+'">'+list.map(x=>'<option'+(x===cur?' selected':'')+'>'+x+'</option>').join('')+'</select>';
+  const sel=(idn,list,cur)=>'<select class="inp" id="'+idn+'">'+(list.includes(cur)||!cur?list:[...list,cur]).map(x=>'<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
   const svcs=[...new Set(state.apps.map(x=>x.service).filter(Boolean))].sort();
   const d=$('#dlg'); d.dataset.mode='app'; d.dataset.app=a?a.id:''; d.hidden=false;
   d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-label="'+(a?'Edit application':'New application')+'"><h2>'+(a?'Edit application':'New application')+'</h2>'+
@@ -1106,6 +1110,7 @@ function openAppDialog(id){
    '<div class="frow" style="margin-top:12px"><label>Owner<input class="inp" id="ap-owner" value="'+esc(v.owner)+'" placeholder="Team or person" autocomplete="off"></label><label>Recovery time objective<input class="inp" id="ap-rto" value="'+esc(v.rto)+'" placeholder="e.g. 4 h" autocomplete="off"></label></div>'+
    '<div class="frow" style="margin-top:12px"><label>Criticality'+sel('ap-crit',CRITS,v.crit)+'</label><label>Data classification'+sel('ap-dcls',DCLS,v.dataClass)+'</label></div>'+
    '<div class="frow" style="margin-top:12px;grid-template-columns:1fr 1fr"><label>Business tier'+sel('ap-tier',BTIERS,v.tier)+'</label><span></span></div>'+
+   (appFields().length?'<div class="frow" style="margin-top:12px">'+appFields().map(f=>'<label>'+esc(f.label)+'<input class="inp" id="cf-'+f.key+'" maxlength="200" value="'+esc(fieldVal(v,f.key))+'" autocomplete="off"></label>').join('')+'</div>':'')+
    '<div class="dact" style="margin-top:18px">'+(a?'<button class="btn" data-act="app-del-ask" data-app="'+a.id+'" style="color:#a4262c;border-color:#a4262c">Delete…</button>':'')+'<span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="app-save">'+(a?'Save':'Create application')+'</button></div></div>';
   setTimeout(()=>{ const i=$('#ap-name'); if(i){ i.focus(); i.select(); } },30);
 }
@@ -1114,13 +1119,11 @@ function saveApp(){
   const dup=state.apps.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==d.dataset.app); if(dup){ toast('An application called "'+name+'" already exists.'); return; }
   const f={name,service:$('#ap-service').value.trim()||'Other',owner:$('#ap-owner').value.trim()||'Unassigned',rto:$('#ap-rto').value.trim()||'—',crit:$('#ap-crit').value,dataClass:$('#ap-dcls').value,tier:$('#ap-tier').value};
   let a=d.dataset.app&&state.apps.find(x=>x.id===d.dataset.app);
+  const custom=Object.assign({},a&&a.custom);
+  appFields().forEach(fl=>{ const el=$('#cf-'+fl.key), v=el?el.value.trim().slice(0,200):''; if(v) custom[fl.key]=v; else delete custom[fl.key]; });
+  f.custom=custom;
   if(a) Object.assign(a,f);
-  else{
-    const n=state.apps.reduce((m,x)=>Math.max(m,parseInt(String(x.code||'').replace(/\D/g,''))||0),0)+1;
-    a=Object.assign({id:'a'+Math.random().toString(36).slice(2,7),code:'APP-'+String(n).padStart(4,'0'),state:'Discovered',attested:'',changes:{},
-      comps:[{id:'cl',tier:'client',name:'Users',tech:'Internet and intranet users',items:{prod:[],dr:[]}}],flows:[]},f);
-    state.apps.push(a); ui.app=a.id;
-  }
+  else{ a=makeApp(f); state.apps.push(a); ui.app=a.id; }
   closeDlg(); render(); toast(d.dataset.app?'Application saved.':'Application created. Add tiers and servers on the Mapping page.');
 }
 function openDeleteApp(id){
@@ -1181,6 +1184,11 @@ function validateState(d){
   if(!isObj(d)||!Array.isArray(d.cis)||!Array.isArray(d.apps)) return 'Not an IT ATLAS backup.';
   if(d.cis.length>50000||d.apps.length>5000) return 'File is too large.';
   if(d.settings!==undefined&&!isObj(d.settings)) return 'Invalid settings.';
+  if(d.settings&&d.settings.appFields!==undefined){
+    const af=d.settings.appFields;
+    if(!Array.isArray(af)||af.length>MAX_FIELDS||!af.every(f=>isObj(f)&&str(f.key)&&KEY_RE.test(f.key)&&str(f.label)&&f.label.trim()&&f.label.length<=30)) return 'Invalid application fields.';
+    if(new Set(af.map(f=>f.key)).size!==af.length) return 'Duplicate application field.';
+  }
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
     if(d.settings.logo&&!safeLogo(d.settings.logo)) return 'Invalid logo (must be a PNG, JPEG or WebP data URL).';
@@ -1203,6 +1211,7 @@ function validateState(d){
   for(const a of d.apps){
     if(!isObj(a)||!id(a.id)||!str(a.name)) return 'An application has an invalid id or name.';
     if(appIds.has(a.id)) return 'Duplicate application id "'+a.id+'".'; appIds.add(a.id);
+    if(a.custom!==undefined&&(!isObj(a.custom)||!Object.keys(a.custom).every(k=>KEY_RE.test(k))||!Object.values(a.custom).every(str))) return 'Application "'+a.name+'" has invalid custom fields.';
     if(a.comps!==undefined&&!Array.isArray(a.comps)) return 'Application "'+a.name+'" has invalid tiers.';
     if(a.flows!==undefined&&!Array.isArray(a.flows)) return 'Application "'+a.name+'" has invalid flows.';
     const cids=new Set();
@@ -1220,12 +1229,146 @@ function validateState(d){
 }
 function normalise(d){
   if(d.stash&&d.demo&&typeof d.stash==='object'){ const k=d.stash; d.stash={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog}; normalise(d.stash); delete d.stash.settings; } else delete d.stash;
-  d.apps.forEach(a=>{ a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); }
+  d.apps.forEach(a=>{ if(!a.custom||typeof a.custom!=='object'||Array.isArray(a.custom)) a.custom={}; a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); if(!Array.isArray(d.settings.appFields)) d.settings.appFields=[]; }
+
+/* ---------- custom application fields and application import ---------- */
+const MAX_APPS=5000, EXAMPLE_NAME='Example application', MAX_FIELDS=20, KEY_RE=/^[a-z0-9][a-z0-9_]{0,29}$/;
+const STD_COLS=[ /* [field, template header, accepted headers (letters and digits only, lower case)] */
+  ['name','Name',['name','application','applicationname']],
+  ['service','BusinessService',['businessservice','service']],
+  ['owner','Owner',['owner']],
+  ['rto','RTO',['rto','recoverytimeobjective']],
+  ['crit','Criticality',['criticality','crit']],
+  ['dataClass','DataClassification',['dataclassification','dataclass']],
+  ['tier','BusinessTier',['businesstier','tier']]];
+const STD_HEADERS=new Set(STD_COLS.flatMap(c=>c[2]));
+const normHeader=h=>String(h||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const appFields=()=>(state.settings&&Array.isArray(state.settings.appFields))?state.settings.appFields:[];
+const fieldVal=(a,k)=>(a.custom&&typeof a.custom[k]==='string')?a.custom[k]:'';
+function addField(label){
+  label=String(label||'').trim().slice(0,30); if(!normHeader(label)) return 'Give the field a name using letters or numbers.';
+  const list=appFields(); if(list.length>=MAX_FIELDS) return 'You can have up to '+MAX_FIELDS+' extra fields.';
+  if(list.some(f=>normHeader(f.label)===normHeader(label))||STD_HEADERS.has(normHeader(label))) return '"'+label+'" is already a field.';
+  const base=label.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,24)||'field'; let key=base, i=2;
+  while(list.some(f=>f.key===key)) key=base+'_'+(i++);
+  state.settings=Object.assign(brand(),{appFields:[...list,{key,label}]});
+  return '';
+}
+function openRemoveField(key){
+  const f=appFields().find(x=>x.key===key); if(!f) return;
+  const n=state.apps.filter(a=>fieldVal(a,key)).length, d=$('#dlg'); d.dataset.mode='fld'; d.hidden=false;
+  d.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true" aria-label="Remove field"><h2>Remove field?</h2><p style="margin:8px 0 6px"><b>'+esc(f.label)+'</b> will be removed from every application.</p><p class="muted" style="margin:0 0 18px">'+n+' application'+(n===1?' has a value':'s have values')+' for it. Those values will be deleted.</p>'+
+   '<div class="dact"><span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="field-rm" data-v="'+esc(key)+'" style="background:#a4262c;border-color:#a4262c">Remove field</button></div></div>';
+}
+function removeField(key){
+  state.settings=Object.assign(brand(),{appFields:appFields().filter(f=>f.key!==key)});
+  if(ui.appSort.k==='cf:'+key) ui.appSort={k:'name',d:1};
+  [state.apps,(state.stash&&state.stash.apps)||[]].forEach(l=>l.forEach(a=>{ if(a.custom) delete a.custom[key]; }));
+  closeDlg(); render(); toast('Field removed.');
+}
+function makeApp(f){
+  const n=state.apps.reduce((m,x)=>Math.max(m,parseInt(String(x.code||'').replace(/\D/g,''))||0),0)+1; let id;
+  do{ id='a'+Math.random().toString(36).slice(2,7); }while(state.apps.some(x=>x.id===id));
+  return Object.assign({id,code:'APP-'+String(n).padStart(4,'0'),state:'Discovered',attested:'',changes:{},custom:{},
+    comps:[{id:'cl',tier:'client',name:'Users',tech:'Internet and intranet users',items:{prod:[],dr:[]}}],flows:[]},f);
+}
+/* CSV helpers: cells that start with = + - @ are prefixed with ' on export so spreadsheets do not run them as formulas */
+const csvCell=v=>{ v=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(v)) v="'"+v; return (/[",\r\n]/.test(v)||v!==v.trim())?'"'+v.replace(/"/g,'""')+'"':v; };
+const csvLine=a=>a.map(csvCell).join(',');
+const unCsv=v=>/^'[=+\-@]/.test(v)?v.slice(1):v;
+function downloadText(name,text){
+  const blob=new Blob(['\ufeff'+text],{type:'text/csv'}), a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+const appHeaders=()=>[...STD_COLS.map(c=>c[1]),...appFields().map(f=>f.label)];
+function appTemplate(){ return csvLine(appHeaders())+'\r\n'+csvLine([EXAMPLE_NAME,'Customer Services','Platform Team','4 h','High','Internal','Tier 2',...appFields().map(()=>'')])+'\r\n'; }
+function appExportCsv(){ return csvLine(appHeaders())+'\r\n'+state.apps.map(a=>csvLine([a.name,a.service,a.owner,a.rto,a.crit,a.dataClass,a.tier,...appFields().map(f=>fieldVal(a,f.key))])).join('\r\n')+'\r\n'; }
+function analyzeApps(text){
+  const rows=parseCsv(text.replace(/^\ufeff/,'').trim()); if(rows.length<2) return {error:'The file needs a header row and at least one data row.'};
+  if(rows.length>MAX_APPS+1) return {error:'The file has more than '+MAX_APPS+' rows.'};
+  const H=rows[0].map(normHeader), col={}, cf={};
+  for(const [f,,al] of STD_COLS){ const hit=H.map((h,i)=>al.includes(h)?i:-1).filter(i=>i>=0); if(hit.length>1) return {error:'Two columns both mean "'+f+'": '+hit.map(i=>'"'+rows[0][i].trim()+'"').join(' and ')+'. Keep only one.'}; if(hit.length) col[f]=hit[0]; }
+  if(col.name===undefined) return {error:'Missing required column: Name. Download the template to see the expected columns.'};
+  appFields().forEach(f=>{ const i=H.indexOf(normHeader(f.label)); if(i>=0) cf[f.key]=i; });
+  const used=new Set([...Object.values(col),...Object.values(cf)]), extra=[];
+  rows[0].forEach((h,i)=>{ const t=h.trim(); if(!used.has(i)&&!STD_HEADERS.has(normHeader(t))&&normHeader(t)&&!extra.some(e=>normHeader(e.label)===normHeader(t))) extra.push({label:t.slice(0,30)}); });
+  const get=(r,i)=>unCsv(String(r[i]==null?'':r[i]).trim()), seen=new Set(), list=[];
+  rows.slice(1).forEach((r,idx)=>{
+    const f={}, custom={}; Object.keys(col).forEach(k=>{ f[k]=get(r,col[k]); }); Object.keys(cf).forEach(k=>{ custom[k]=get(r,cf[k]); });
+    const e={line:idx+2,row:{f,custom}}; let why='';
+    if(!f.name) why='Missing application name';
+    else if(f.name.length>80) why='Name is over 80 characters';
+    else if(seen.has(f.name.toLowerCase())) why='Duplicate name in this file';
+    else if(f.name===EXAMPLE_NAME) why='This is the example row from the template. Delete it or rename it';
+    if(!why&&f.crit){ const m=CRITS.find(c=>c.toLowerCase()===f.crit.toLowerCase()); if(m) f.crit=m; else why='Criticality must be '+CRITS.join(', '); }
+    if(!why&&f.tier){ const m=BTIERS.find(t=>t.toLowerCase()===f.tier.toLowerCase()||t.slice(5)===f.tier); if(m) f.tier=m; else why='Business tier must be '+BTIERS.join(', '); }
+    if(!why&&['service','owner','rto','dataClass'].some(k=>(f[k]||'').length>80)) why='A value is over 80 characters';
+    if(!why&&Object.values(custom).some(v=>v.length>200)) why='A custom field value is over 200 characters';
+    if(why){ e.action='rejected'; e.note=why; list.push(e); return; }
+    seen.add(f.name.toLowerCase());
+    const ex=state.apps.find(a=>a.name.toLowerCase()===f.name.toLowerCase());
+    if(!ex){ e.action='new'; e.note='New application'; list.push(e); return; }
+    e.exId=ex.id; const ch=[];
+    ['service','owner','rto','crit','dataClass','tier'].forEach(k=>{ if(f[k]&&f[k]!==ex[k]) ch.push(k+': '+(ex[k]||'—')+' → '+f[k]); });
+    appFields().forEach(fl=>{ const v=custom[fl.key]; if(v&&v!==fieldVal(ex,fl.key)) ch.push(fl.label+': '+(fieldVal(ex,fl.key)||'—')+' → '+v); });
+    if(ch.length){ e.action='changed'; e.note=ch.join('; '); } else { e.action='unchanged'; e.note='No change'; }
+    list.push(e);
+  });
+  const added=list.filter(x=>x.action==='new').length;
+  if(state.apps.length+added>MAX_APPS) return {error:'This import would take you to '+(state.apps.length+added)+' applications. The limit is '+MAX_APPS+'.'};
+  return {list,extra};
+}
+function viewAppImport(){
+  const demoBanner=state.demo?`<div class="banner hint" style="margin:0 0 14px"><span>You are looking at <b>sample data</b>, so imported applications would not be kept.</span><button class="btn sm" data-act="demo-clear">${state.stash?'Hide sample data':'Clear sample data'}</button></div>`:'';
+  return demoBanner+`<div class="ptitle"><h1>Application import</h1><span class="sp"></span><a class="cbtn" href="#applications">View applications</a></div>
+  <p class="lead">Add or update many applications from a CSV file. Rows are matched on <b>Name</b>: a new name creates an application and an existing name updates it. Blank cells leave existing values unchanged, and nothing is ever deleted. Tiers and servers are mapped afterwards on the Mapping page.</p>
+  <div class="drop"><button class="btn primary" data-act="aimp-template">Download template</button><button class="btn" data-act="aimp-export">Download current applications</button><label class="btn" for="aimp-file">Choose CSV file</label><input type="file" id="aimp-file" accept=".csv,.txt" hidden><span class="muted">The template has one example row: delete it before importing. Criticality is ${CRITS.join(', ')}. Business tier is ${BTIERS.join(', ')}.</span></div>
+  <div class="bar" style="margin:14px 0 6px"><b>File contents</b><span class="muted">Editable. Columns: <span class="mono">${esc(appHeaders().join(', '))}</span></span></div>
+  <textarea class="inp" id="aimp-csv" rows="8" spellcheck="false" aria-label="CSV contents">${esc(ui.aimp.csv)}</textarea>
+  <div class="bar"><button class="btn primary" data-act="aimp-run">Validate and preview</button><span class="muted">Need more columns? Add them as fields in <a href="#settings">Settings</a>, or include them here and add them after validating.</span></div>
+  <div id="aimp-out"></div>`;
+}
+function renderAppImpOut(){
+  const o=$('#aimp-out'); if(!o) return; const r=ui.aimp.res;
+  if(!r){ o.innerHTML=''; return; }
+  if(r.error){ o.innerHTML=`<div class="banner" style="border-color:var(--crit);background:var(--crit-soft)"><div><b>Cannot read this file.</b> ${esc(r.error)}</div></div>`; return; }
+  const n=a=>r.list.filter(x=>x.action===a).length, shown=r.list.filter(x=>x.action!=='unchanged'), badge={new:'ok',changed:'info',rejected:'crit',unchanged:'mute'};
+  const extra=r.extra.length?`<div class="panel" style="margin:12px 0"><b>Columns not recognised</b><p class="muted" style="margin:6px 0 8px">These columns are ignored unless you add them as application fields.</p>${r.extra.map((x,i)=>`<label style="display:block;margin:4px 0"><input type="checkbox" data-aimp-extra="${i}" checked> ${esc(x.label)}</label>`).join('')}<div class="bar" style="margin-top:8px"><button class="btn" data-act="aimp-addfields">Add selected as fields and re-check</button></div></div>`:'';
+  o.innerHTML=`<div class="tiles" style="margin-top:6px"><div class="tile"><b>${n('new')}</b><span>New applications</span></div><div class="tile"><b>${n('changed')}</b><span>Changed</span></div><div class="tile"><b>${n('unchanged')}</b><span>Unchanged</span></div><div class="tile ${n('rejected')?'c':''}"><b>${n('rejected')}</b><span>Rejected rows</span></div></div>${extra}
+  <div class="tblwrap"><table><thead><tr><th>Line</th><th>Application</th><th>Action</th><th>Detail</th></tr></thead><tbody>${shown.map(x=>`<tr><td class="num">${x.line}</td><td>${esc(x.row.f.name||'(blank)')}</td><td>${pill(badge[x.action],x.action[0].toUpperCase()+x.action.slice(1))}</td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nothing to change.</td></tr>'}</tbody></table></div>
+  <div class="bar"><span class="sp"></span><button class="btn primary" data-act="aimp-apply" ${n('new')+n('changed')===0||state.demo?'disabled':''}>Apply to applications</button></div>`;
+}
+function applyAppImport(){
+  const r=ui.aimp.res; if(!r||r.error) return;
+  if(state.demo){ toast('Hide or clear the sample data first. Changes made to sample data are not kept.'); return; } let nn=0,nc=0;
+  const clean=c=>{ const o={}; Object.keys(c).forEach(k=>{ if(c[k]) o[k]=c[k]; }); return o; };
+  r.list.forEach(x=>{
+    const f=x.row.f;
+    if(x.action==='new'){ state.apps.push(makeApp({name:f.name,service:f.service||'Other',owner:f.owner||'Unassigned',rto:f.rto||'—',crit:f.crit||'Medium',dataClass:f.dataClass||'Internal',tier:f.tier||'Tier 2',custom:clean(x.row.custom)})); nn++; }
+    else if(x.action==='changed'){ const a=state.apps.find(k=>k.id===x.exId); if(!a) return;
+      ['service','owner','rto','crit','dataClass','tier'].forEach(k=>{ if(f[k]) a[k]=f[k]; });
+      a.custom=Object.assign({},a.custom,clean(x.row.custom)); nc++; }
+  });
+  const nr=r.list.filter(x=>x.action==='rejected').length;
+  state.importLog.unshift({when:new Date().toISOString().slice(0,16).replace('T',' '),text:'Applications: '+nn+' new, '+nc+' updated, '+nr+' rejected'});
+  if(!ui.app&&state.apps[0]) ui.app=state.apps[0].id;
+  ui.aimp.res=analyzeApps(ui.aimp.csv); render(); toast('Import applied: '+nn+' new, '+nc+' updated.');
+}
 
 /* ---------- events ---------- */
 function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
 const acts={
-  'app-new':()=>openAppDialog(''), 'app-edit':t=>openAppDialog(t.dataset.app), 'app-save':saveApp, 'app-del-ask':t=>openDeleteApp(t.dataset.app), 'app-del':t=>deleteApp(t.dataset.app), 'demo-clear':clearDemo, 'demo-show':showDemo, 'data-export':exportJSON, 'restore-apply':applyRestore, 'restore-cancel':()=>{ pendingRestore=null; closeDlg(); },
+  'app-new':()=>openAppDialog(''), 'app-edit':t=>openAppDialog(t.dataset.app), 'app-save':saveApp, 'app-del-ask':t=>openDeleteApp(t.dataset.app), 'app-del':t=>deleteApp(t.dataset.app), 'demo-clear':clearDemo, 'demo-show':showDemo,
+  'field-add':()=>{ const i=$('#new-field'), err=addField(i&&i.value); if(err){ toast(err); return; } render(); toast('Field added.'); },
+  'field-rm-ask':t=>openRemoveField(t.dataset.v), 'field-rm':t=>removeField(t.dataset.v),
+  'aimp-template':()=>downloadText('applications-template.csv',appTemplate()),
+  'aimp-export':()=>downloadText('applications-'+new Date().toISOString().slice(0,10)+'.csv',appExportCsv()),
+  'aimp-run':()=>{ ui.aimp.csv=$('#aimp-csv').value; ui.aimp.res=analyzeApps(ui.aimp.csv); renderAppImpOut(); },
+  'aimp-apply':applyAppImport,
+  'aimp-addfields':()=>{ const r=ui.aimp.res; if(!r||!r.extra) return; ui.aimp.csv=$('#aimp-csv').value;
+    const pick=$$('[data-aimp-extra]').filter(c=>c.checked).map(c=>r.extra[+c.dataset.aimpExtra]); if(!pick.length){ toast('Tick at least one column.'); return; }
+    for(const x of pick){ const err=addField(x.label); if(err){ toast(err); break; } }
+    ui.aimp.res=analyzeApps(ui.aimp.csv); render(); }, 'data-export':exportJSON, 'restore-apply':applyRestore, 'restore-cancel':()=>{ pendingRestore=null; closeDlg(); },
   'tier-add':openTierDialog, 'tier-save':saveTier,
   'tier-rm':t=>openRemoveTier(t.dataset.comp), 'tier-del':t=>deleteTier(t.dataset.comp),
   'edit-flow':t=>openFlowDialog(t.dataset.comp,t.dataset.v),
@@ -1235,7 +1378,7 @@ const acts={
   'drop-armed':t=>{ if(ui.armed) attachCI(ui.armed,t.dataset.comp,(inTier(curApp(),ui.env,ui.armed)||{}).id); },
   'pal-k':t=>{ ui.pal.k=t.dataset.v; keepScroll(render); },
   'logo-clear':()=>{ state.settings=Object.assign(brand(),{logo:''}); applyBrand(); render(); toast('Logo removed.'); },
-  'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND); applyBrand(); render(); toast('Branding reset.'); },
+  'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND,{appFields:appFields()}); applyBrand(); render(); toast('Branding reset.'); },
   'inv-chip':t=>{ const v=t.dataset.v; if(ui.invF.has(v)) ui.invF.delete(v); else ui.invF.add(v); refreshInv(); },
   'inv-clear':()=>{ ui.invF.clear(); refreshInv(); },
   'inv-sort':t=>{ const k=t.dataset.v, o=ui.invSort; if(o.k===k) o.d=-o.d; else{ o.k=k; o.d=1; } refreshInv(); },
@@ -1284,6 +1427,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeDrawer(); closeDlg(); }
   if(e.key==='Enter'&&/^ap-(name|service|owner|rto)$/.test(e.target.id||'')){ e.preventDefault(); saveApp(); }
   if(e.key==='Enter'&&(e.target.id==='fl-proto')){ e.preventDefault(); saveFlow(); }
+  if(e.key==='Enter'&&e.target.id==='new-field'){ e.preventDefault(); acts['field-add'](); }
   if(e.key==='Enter'&&/^nt-(name|tech)$/.test(e.target.id||'')){ e.preventDefault(); saveTier(); }
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role="button"][data-act],tr[data-act]')){ e.preventDefault(); e.target.click(); }
 });
@@ -1302,6 +1446,7 @@ document.addEventListener('change',e=>{
   if(t.id==='restore-file'&&t.files[0]){ restoreJSON(t.files[0]); t.value=''; return; }
   if(t.id==='set-logo'){ setLogo(t.files[0]); t.value=''; return; }
   if(t.id==='msearch'){ doSearch(t.value); t.value=''; return; }
+  if(t.id==='aimp-file'&&t.files[0]){ if(t.files[0].size>2*1024*1024){ toast('That file is over 2 MB.'); t.value=''; return; } const fr=new FileReader(); fr.onload=()=>{ ui.aimp.csv=String(fr.result); ui.aimp.res=analyzeApps(ui.aimp.csv); render(); }; fr.readAsText(t.files[0]); t.value=''; return; }
   if(t.id==='imp-file'&&t.files[0]){ const fr=new FileReader(); fr.onload=()=>{ ui.imp.csv=String(fr.result); ui.imp.res=analyze(ui.imp.csv); render(); }; fr.readAsText(t.files[0]); }
 });
 
