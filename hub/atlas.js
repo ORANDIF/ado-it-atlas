@@ -471,7 +471,7 @@ function badgeFor(n){
 }
 function compHTML(n){
   const c=n.comp, st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px';
-  const base='data-id="'+n.id+'" data-sel="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(c.name)+'"';
+  const base='data-id="'+esc(n.id)+'" data-sel="'+esc(n.id)+'" tabindex="0" role="button" aria-label="'+esc(c.name)+'"';
   if(c.tier==='client') return '<div class="node n-client tier-client" '+base+' style="'+st+'"><div class="nh"><span class="ico">'+ico('user',20)+'</span><span><div class="nt">'+esc(c.name)+'</div><div class="ns">'+esc(c.tech)+'</div></span></div></div>';
   const dots=n.cis.map(nm=>'<i class="dot '+health(ci(nm))+'" title="'+esc(nm)+'"></i>').join('');
   const rows=n.ex?'<div class="rows">'+n.cis.map(nm=>{const x=ci(nm); return '<div class="crow'+(ui.sel==='ci:'+nm?' selrow':'')+'" data-ci="'+esc(nm)+'"'+'><span class="ci-i">'+ico(rowIcon(x,c.tier),15)+'</span><span class="cn">'+esc(nm)+'</span><span class="cip">'+esc(x?x.ip:'')+'</span><i class="dot '+health(x)+'"></i></div>';}).join('')+'</div>':'';
@@ -481,14 +481,14 @@ function compHTML(n){
 }
 function appNodeHTML(n){
   const a=n.app, s=appStats(a), st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px', bad=s.eol+s.seen+s.soon;
-  return '<div class="node n-app" data-id="'+n.id+'" data-sel="'+n.id+'" title="'+esc(a.name)+'" tabindex="0" role="button" aria-label="'+esc(a.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico('grid',20)+'</span><span><div class="nt">'+esc(a.name)+'</div><div class="ns">'+esc(a.owner)+'</div></span>'+
+  return '<div class="node n-app" data-id="'+esc(n.id)+'" data-sel="'+esc(n.id)+'" title="'+esc(a.name)+'" tabindex="0" role="button" aria-label="'+esc(a.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico('grid',20)+'</span><span><div class="nt">'+esc(a.name)+'</div><div class="ns">'+esc(a.owner)+'</div></span>'+
     '<button class="chev" data-open="'+a.id+'" title="Open architecture" aria-label="Open architecture of '+esc(a.name)+'">'+ico('arrow',16)+'</button></div>'+
     '<div class="nb">'+critPill(a.crit)+'<span class="cnt">'+a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs</span>'+pill(bad?(s.eol?'crit':'warn'):'ok',bad?bad+' to fix':'Healthy')+'</div></div>';
 }
 function platHTML(n){
   const x=n.ci, h=health(x), st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px';
   const sub=n.kind==='plat'?(n.uses.length+' applications · '+(x?x.type:'')):((x?(x.type==='Switch'?'Switch · ':'Hypervisor · ')+(x.os||x.model):'Not in CMDB'));
-  return '<div class="node n-plat" data-id="'+n.id+'" data-sel="ci:'+esc(n.name)+'" tabindex="0" role="button" aria-label="'+esc(n.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico(x?(TYPE_ICON[x.type]||'server'):'server',17)+'</span><span><div class="nt">'+esc(n.name)+'</div><div class="ns">'+esc(sub)+'</div></span></div><div class="nb"><span class="pill '+HPILL[h]+'">'+HLABEL[h]+'</span></div></div>';
+  return '<div class="node n-plat" data-id="'+esc(n.id)+'" data-sel="ci:'+esc(n.name)+'" tabindex="0" role="button" aria-label="'+esc(n.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico(x?(TYPE_ICON[x.type]||'server'):'server',17)+'</span><span><div class="nt">'+esc(n.name)+'</div><div class="ns">'+esc(sub)+'</div></span></div><div class="nb"><span class="pill '+HPILL[h]+'">'+HLABEL[h]+'</span></div></div>';
 }
 const nodeHTML=n=>n.kind==='comp'?compHTML(n):n.kind==='app'?appNodeHTML(n):platHTML(n);
 const zoneHTML=z=>'<div class="zone z-'+z.cls+'" style="left:'+z.x+'px;top:'+z.y+'px;width:'+z.w+'px;height:'+z.h+'px"><span class="zl">'+esc(z.label)+(z.sub?'<small>'+esc(z.sub)+'</small>':'')+'</span></div>';
@@ -738,10 +738,10 @@ function inspCI(name){
   if(x.type==='Server'&&!maps.length) r.push(['warn','Not mapped to any application']);
   if(!r.length) r.push(['ok',(x.os?lifeText(x.os)+'. ':'')+'Last seen '+daysAgo(x.lastSeen)+' days ago.']);
   const link=n=>n?'<button class="linkbtn mono" data-act="sel" data-v="ci:'+esc(n)+'">'+esc(n)+'</button>':'—';
-  return topH(x.id+' · '+esc(x.type)+(x.kind?' · '+x.kind:''),true)+chipH(lvlOf(r))+'<h2 class="big mono">'+esc(x.name)+'</h2>'+
+  return topH(esc(x.id)+' · '+esc(x.type)+(x.kind?' · '+esc(x.kind):''),true)+chipH(lvlOf(r))+'<h2 class="big mono">'+esc(x.name)+'</h2>'+
   tilesH([tile('IP address',esc(x.ip),'mono'),tile('Network zone',zoneOf(x.ip)),tile('Serial',esc(x.serial),'mono'),tile('Last seen',x.lastSeen),tile('OS / firmware',esc(x.os||'—'),'wide'),tile('Model',esc(x.model||'—'),'wide'),tile('Hosted on',link(x.host)),tile('Connected to',link(x.switch))])+
   whyH(r)+impactBlock()+
-  ih('Used by')+'<div class="ilist">'+(maps.length?maps.map(m=>'<button class="irow" data-act="open-ci-in" data-app="'+m.app.id+'" data-comp="'+m.comp.id+'" data-env="'+m.env+'" data-v="'+esc(name)+'"><span class="ir-t"><b>'+esc(m.app.name)+'</b><small>'+esc(m.comp.name)+' · '+(m.env==='dr'?'DR':'Production')+'</small></span></button>').join(''):'<div class="muted">Not mapped to an application.</div>')+'</div>'+
+  ih('Used by')+'<div class="ilist">'+(maps.length?maps.map(m=>'<button class="irow" data-act="open-ci-in" data-app="'+m.app.id+'" data-comp="'+m.comp.id+'" data-env="'+esc(m.env)+'" data-v="'+esc(name)+'"><span class="ir-t"><b>'+esc(m.app.name)+'</b><small>'+esc(m.comp.name)+' · '+(m.env==='dr'?'DR':'Production')+'</small></span></button>').join(''):'<div class="muted">Not mapped to an application.</div>')+'</div>'+
   '<div class="bigbtns">'+(maps.length?'':'<button class="bigbtn primary" data-act="go-mapping">Map this CI</button>')+'<button class="bigbtn '+(maps.length?'primary':'tint')+'" data-act="open-inv" data-v="'+esc(name)+'">Open in inventory</button></div>';
 }
 function renderInspector(){
@@ -759,7 +759,7 @@ function drawerCI(name){
   const link=n=>n?(ci(n)?`<button class="linkbtn mono" data-act="ci" data-v="${esc(n)}">${esc(n)}</button>`:`<span class="mono">${esc(n)}</span>`):'<span class="muted">—</span>';
   const mapHtml=maps.length?`<div class="list">${maps.map(m=>`<div class="row"><span><b>${esc(m.app.name)}</b><br><span class="muted">${esc(m.comp.name)} · ${m.env==='dr'?'DR':'Production'}</span></span><button class="btn sm" data-act="open-arch" data-app="${m.app.id}" data-env="${m.env}">View</button></div>`).join('')}</div>`:`<div class="banner hint" style="margin:10px 0"><span>Not mapped to any application.</span><button class="btn sm" data-act="go-mapping">Map this CI</button></div>`;
   openDrawer(`<div class="dr-top"><div><h2 class="mono">${esc(c.name)}</h2><div class="gap">${pill('info',c.type+(c.kind?' · '+c.kind:''))}${pill(HPILL[h],HLABEL[h])}</div></div><button class="btn sm" data-act="close">Close</button></div>
-  <dl class="kv"><dt>CMDB ID</dt><dd class="mono">${c.id}</dd><dt>IP address</dt><dd class="mono">${esc(c.ip)}</dd><dt>Network zone</dt><dd>${zoneOf(c.ip)} <span class="muted">(from subnet lookup)</span></dd>
+  <dl class="kv"><dt>CMDB ID</dt><dd class="mono">${esc(c.id)}</dd><dt>IP address</dt><dd class="mono">${esc(c.ip)}</dd><dt>Network zone</dt><dd>${zoneOf(c.ip)} <span class="muted">(from subnet lookup)</span></dd>
   <dt>Serial (match key)</dt><dd class="mono">${esc(c.serial)}</dd><dt>OS / firmware</dt><dd>${esc(c.os||'—')}<br><span class="muted">${esc(c.os?lifeText(c.os):'')}</span></dd><dt>Model</dt><dd>${esc(c.model||'—')}</dd>
   <dt>Hosted on</dt><dd>${link(c.host)}</dd><dt>Connected to</dt><dd>${link(c.switch)}</dd><dt>Last seen</dt><dd>${esc(c.lastSeen)} <span class="muted">(${daysAgo(c.lastSeen)} d ago)${c.missing?' · missing from latest export':''}</span></dd><dt>Source</dt><dd>Lansweeper export</dd></dl>
   <h2>Mapped to</h2>${mapHtml}`);
@@ -798,7 +798,7 @@ function renderInvTable(){
   const sk=INVKEY[ui.invSort.k]||INVKEY.name; rows.sort((x,y)=>ui.invSort.d*cmp(sk(x),sk(y))||x.name.localeCompare(y.name));
   $('#inv-count').textContent=rows.length+' of '+state.cis.length+' CIs';
   $('#inv-body').innerHTML=rows.map(c=>{ const h=health(c), m=mappedTo(c.name), apps=[...new Set(m.map(x=>x.app.name))];
-    return '<tr class="arow" data-act="ci" data-v="'+esc(c.name)+'" tabindex="0"><td><b class="an">'+esc(c.name)+'</b><small class="inl2">'+esc(c.type)+(c.kind?' · '+c.kind:'')+'</small></td><td>'+esc(c.ip)+'</td><td>'+zoneOf(c.ip)+'</td><td>'+esc(c.os||'—')+'<small class="inl2">'+esc(c.model)+'</small></td><td>'+pill(HPILL[h],HLABEL[h])+'</td>'+
+    return '<tr class="arow" data-act="ci" data-v="'+esc(c.name)+'" tabindex="0"><td><b class="an">'+esc(c.name)+'</b><small class="inl2">'+esc(c.type)+(c.kind?' · '+esc(c.kind):'')+'</small></td><td>'+esc(c.ip)+'</td><td>'+zoneOf(c.ip)+'</td><td>'+esc(c.os||'—')+'<small class="inl2">'+esc(c.model)+'</small></td><td>'+pill(HPILL[h],HLABEL[h])+'</td>'+
     '<td>'+(apps.length?esc(apps.join(', ')):(c.type==='Server'?pill('warn','Unmapped'):'<span class="muted">Infrastructure</span>'))+'</td><td class="r">'+daysAgo(c.lastSeen)+' d ago</td></tr>'; }).join('')||'<tr><td colspan="7" class="empty">No CIs match the current filters.</td></tr>';
 }
 
@@ -1204,7 +1204,8 @@ function validateState(d){
     if(!id(c.id)) return 'CI "'+String(c.name).slice(0,40)+'" has an invalid id.';
     if(!CI_TYPES.includes(c.type)) return 'CI "'+c.name+'" has an unknown type.';
     if(!DATE_RE.test(String(c.lastSeen))||isNaN(new Date(c.lastSeen+'T00:00:00Z'))) return 'CI "'+c.name+'" has an invalid last-seen date.';
-    for(const k of ['ip','serial','os','model','kind','host','switch']) if(c[k]!==undefined&&!str(c[k])) return 'CI "'+c.name+'" has an invalid '+k+'.';
+    for(const k of ['ip','serial','os','model','kind','host','switch']) if(c[k]!==undefined&&(!str(c[k])||c[k].length>200)) return 'CI "'+c.name+'" has an invalid '+k+'.';
+    if(c.kind&&!['VM','Physical'].includes(c.kind)) return 'CI "'+c.name+'" has an unknown kind.';
     names.add(c.name);
   }
   const appIds=new Set();
