@@ -196,7 +196,8 @@ const DEF_BRAND={name:'IT ATLAS',logo:''};
 const LOGO_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/;
 const safeLogo=v=>(typeof v==='string'&&v.length<=400000&&LOGO_RE.test(v))?v:'';
 const brand=()=>{ const b=Object.assign({},DEF_BRAND,(state&&state.settings)||{}); b.logo=safeLogo(b.logo); b.name=String(b.name==null?DEF_BRAND.name:b.name).slice(0,40); return b; };
-function brandInner(b){ return (b.logo?'<span class="blogo"><img src="'+esc(safeLogo(b.logo))+'" alt=""></span>':'<span class="mark" aria-hidden="true"></span>')+'<b>'+esc(b.name)+'</b>'; }
+const DEFAULT_LOGO='../images/logo.png';
+function brandInner(b){ return '<span class="blogo"><img src="'+(b.logo?esc(safeLogo(b.logo)):DEFAULT_LOGO)+'" alt=""></span><b>'+esc(b.name)+'</b>'; }
 function applyBrand(){ const b=brand(); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
 function viewSettings(){
   const b=brand();
@@ -207,7 +208,11 @@ function viewSettings(){
   '<div class="setrow"><label>Preview</label><div><div class="brandprev"><div class="brand" id="brand-prev">'+brandInner(b)+'</div></div></div></div>'+
   '<div class="bar" style="margin:14px 0 0"><button class="btn" data-act="brand-reset">Reset to default</button></div></div>'+
   '<div class="setcard" style="margin-top:18px"><h2>Data</h2><p class="muted" style="margin:0 0 12px">Everything is stored in this Azure DevOps collection (Extension Data Service) and shared with everyone who can open IT ATLAS. <span id="savestat" class="stbar"></span></p>'+
-  '<div class="gap"><button class="btn" data-act="data-export">Download backup (JSON)</button><label class="btn" for="restore-file">Restore from backup</label><input type="file" id="restore-file" accept=".json,application/json" hidden>'+(state.demo?'<button class="btn" data-act="demo-clear">Clear sample data</button>':'')+'</div></div>';
+  '<div class="gap"><button class="btn" data-act="data-export">Download backup (JSON)</button><label class="btn" for="restore-file">Restore from backup</label><input type="file" id="restore-file" accept=".json,application/json" hidden>'+'</div></div>'+
+  '<div class="setcard" style="margin-top:18px"><h2>Sample data</h2><p class="muted" style="margin:0 0 12px">'+(state.demo
+    ?'You are looking at <b>sample data</b>. '+(state.stash?'Your own data is kept safe and comes back when you hide the sample data. Changes you make while sample data is shown are not kept.':'Clearing it starts you with an empty CMDB.')
+    :'Show a ready-made example (servers, applications and flows) to explore the app. Your own data is kept aside and comes back when you hide the sample data. Changes you make while sample data is shown are not kept.')+'</p>'+
+  '<div class="gap">'+(state.demo?'<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button>':'<button class="btn" data-act="demo-show">Show sample data</button>')+'</div></div>';
 }
 function setLogo(file){
   if(!file) return;
@@ -230,7 +235,7 @@ function rail(){
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
     `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
-    `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">Clear sample data</button></div>':'');
+    `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
 const crumbHTML=r=>'<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
@@ -1128,9 +1133,20 @@ function deleteApp(id){
   state.apps=state.apps.filter(x=>x.id!==id); if(ui.app===id) ui.app=(state.apps[0]||{}).id||''; if(ui.scope===id) ui.scope='portfolio'; ui.sel=null;
   closeDlg(); if(route()!=='applications'&&route()!=='settings') go('applications'); else render(); toast(a.name+' deleted.');
 }
+function resetUi(){ ui.app=(state.apps[0]||{}).id||''; ui.scope='portfolio'; ui.sel=null; ui.exp=new Set(); ui.pos={}; ui.bulk=null; ui.armed=null; }
 function clearDemo(){
-  state={cis:[],apps:[],nextId:1000,importLog:[],settings:state.settings,demo:false}; ui.app=''; ui.scope='portfolio'; ui.sel=null; ui.exp=new Set(); ui.pos={};
+  if(state.stash){
+    const k=state.stash; state={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog,settings:state.settings,demo:false}; resetUi();
+    go('applications'); render(); toast('Sample data hidden. Your data is back.'); return;
+  }
+  state={cis:[],apps:[],nextId:1000,importLog:[],settings:state.settings,demo:false}; resetUi();
   go('applications'); render(); toast('Sample data cleared. Import your servers from Lansweeper to begin.');
+}
+function showDemo(){
+  if(state.demo) return;
+  const keep={cis:state.cis,apps:state.apps,nextId:state.nextId,importLog:state.importLog};
+  state=Object.assign(seed(),{settings:state.settings,demo:true,stash:keep}); resetUi();
+  go('map'); render(); toast('Showing sample data. Your own data is kept aside.');
 }
 function exportJSON(){
   const blob=new Blob([JSON.stringify(state,null,1)],{type:'application/json'}), a=document.createElement('a');
@@ -1169,6 +1185,10 @@ function validateState(d){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
     if(d.settings.logo&&!safeLogo(d.settings.logo)) return 'Invalid logo (must be a PNG, JPEG or WebP data URL).';
   }
+  if(d.stash!==undefined){
+    if(!d.demo||!isObj(d.stash)) return 'Invalid saved data set.';
+    const e=validateState({cis:d.stash.cis,apps:d.stash.apps}); if(e) return 'Saved data set: '+e;
+  }
   const names=new Set();
   for(const c of d.cis){
     if(!isObj(c)) return 'Invalid CI entry.';
@@ -1198,12 +1218,14 @@ function validateState(d){
   }
   return '';
 }
-function normalise(d){ d.apps.forEach(a=>{ a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); }
+function normalise(d){
+  if(d.stash&&d.demo&&typeof d.stash==='object'){ const k=d.stash; d.stash={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog}; normalise(d.stash); delete d.stash.settings; } else delete d.stash;
+  d.apps.forEach(a=>{ a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); }
 
 /* ---------- events ---------- */
 function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
 const acts={
-  'app-new':()=>openAppDialog(''), 'app-edit':t=>openAppDialog(t.dataset.app), 'app-save':saveApp, 'app-del-ask':t=>openDeleteApp(t.dataset.app), 'app-del':t=>deleteApp(t.dataset.app), 'demo-clear':clearDemo, 'data-export':exportJSON, 'restore-apply':applyRestore, 'restore-cancel':()=>{ pendingRestore=null; closeDlg(); },
+  'app-new':()=>openAppDialog(''), 'app-edit':t=>openAppDialog(t.dataset.app), 'app-save':saveApp, 'app-del-ask':t=>openDeleteApp(t.dataset.app), 'app-del':t=>deleteApp(t.dataset.app), 'demo-clear':clearDemo, 'demo-show':showDemo, 'data-export':exportJSON, 'restore-apply':applyRestore, 'restore-cancel':()=>{ pendingRestore=null; closeDlg(); },
   'tier-add':openTierDialog, 'tier-save':saveTier,
   'tier-rm':t=>openRemoveTier(t.dataset.comp), 'tier-del':t=>deleteTier(t.dataset.comp),
   'edit-flow':t=>openFlowDialog(t.dataset.comp,t.dataset.v),
