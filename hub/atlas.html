@@ -1,0 +1,1986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IT ATLAS</title>
+<script src="../lib/VSS.SDK.min.js"></script>
+<style>
+:root{
+  /* layout: top bar, icon rail, full-bleed service map (pan/zoom canvas + docked inspector); other pages are card/table pages */
+  --sans:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --bg:#f4f6fb; --bg2:#e9edf6; --panel:#ffffff; --ink:#111a2e; --muted:#5a6680; --line:#dfe4ef; --dot:#cfd6e6;
+  --accent:#2f5bea; --accent-soft:#e7edff; --accent-ink:#ffffff;
+  --ok:#0f8a5f; --ok-soft:#d9f4e8; --warn:#a85d00; --warn-soft:#fdeccb; --crit:#c8302b; --crit-soft:#fde2df;
+  --bar:#0f1830; --bar-ink:#e8edf8; --wire:#7d8aa3;
+  --t-client:#667085; --t-edge:#c27b0e; --t-web:#0e8fb3; --t-api:#2f5bea; --t-app:#119a6c; --t-mw:#b43f8a; --t-db:#5b4bd1;
+  --shadow:0 1px 2px rgba(17,26,46,.07),0 4px 14px rgba(17,26,46,.07);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1424; --bg2:#19213a; --panel:#151c32; --ink:#e7ecf8; --muted:#97a3bf; --line:#27314f; --dot:#222c48;
+    --accent:#7b9cff; --accent-soft:#1c2850; --accent-ink:#0b1226;
+    --ok:#4fd1a0; --ok-soft:#10301f; --warn:#f0b35a; --warn-soft:#3a2a0d; --crit:#ff8a84; --crit-soft:#401a19;
+    --bar:#080d1b; --bar-ink:#e7ecf8; --wire:#7e8bab;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.35);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1424; --bg2:#19213a; --panel:#151c32; --ink:#e7ecf8; --muted:#97a3bf; --line:#27314f; --dot:#222c48;
+  --accent:#7b9cff; --accent-soft:#1c2850; --accent-ink:#0b1226;
+  --ok:#4fd1a0; --ok-soft:#10301f; --warn:#f0b35a; --warn-soft:#3a2a0d; --crit:#ff8a84; --crit-soft:#401a19;
+  --bar:#080d1b; --bar-ink:#e7ecf8; --wire:#7e8bab;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.35);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.5 var(--sans);background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+h1{font-size:26px;line-height:1.2;margin:0 0 6px;font-weight:800;letter-spacing:-.01em;text-wrap:balance}
+h2{font-size:16px;margin:0 0 10px;font-weight:700}
+h3{margin:0}
+p{margin:0}
+.lead{color:var(--muted);max-width:70ch;margin-bottom:18px;font-size:14.5px}
+.mono{font-family:var(--mono);font-size:12.5px}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.gap{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{flex:1}
+
+/* top bar and rail */
+.top{height:46px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 18px;background:var(--bar);color:var(--bar-ink)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand b{font-weight:800;white-space:nowrap;letter-spacing:.01em}
+.mark{width:18px;height:18px;border-radius:6px;background:conic-gradient(from 200deg,var(--t-web),var(--t-api),var(--t-db),var(--t-mw),var(--t-web));flex:none}
+.crumbs{opacity:.7;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumbs i{font-style:normal;opacity:.5;margin:0 7px}
+.proto{background:#ffffff1c;color:var(--bar-ink);border:1px solid #ffffff30}
+.shell{flex:1;min-height:0;display:flex}
+.rail{width:218px;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;overflow:auto}
+.rail h3{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 10px 6px}
+.rail h3:first-child{margin-top:0}
+.rail a{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+.rail a svg{flex:none;color:var(--muted)}
+.rail a:hover{background:var(--bg2)}
+.rail a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.rail a[aria-current="page"] svg{color:var(--accent)}
+.rail .n{margin-left:auto;font-size:12px;color:var(--muted);font-weight:500}
+main{flex:1;min-width:0;overflow:auto;padding:26px 30px 48px}
+main.mapmode{padding:0;overflow:hidden;display:flex;flex-direction:column}
+
+/* controls */
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:9px;padding:7px 14px;cursor:pointer;line-height:1.3;font-weight:600}
+.btn:hover{background:var(--bg2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.sm{padding:4px 10px;font-size:12.5px}
+.btn[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.inp,select.inp,textarea.inp{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:7px 11px;min-width:0}
+textarea.inp{width:100%;font-family:var(--mono);font-size:12px;line-height:1.5;resize:vertical}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:7px 13px;cursor:pointer;font-weight:600;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+.bar label{display:flex;gap:7px;align-items:center;color:var(--muted);font-size:13px;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;line-height:1;padding:5px 9px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.crit{background:var(--crit-soft);color:var(--crit)}
+.pill.info{background:var(--accent-soft);color:var(--accent)}
+.pill.mute{background:var(--bg2);color:var(--muted)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;display:inline-block}
+.dot.ok{background:var(--ok)} .dot.soon,.dot.seen{background:#e5a02a} .dot.eol{background:var(--crit)} .dot.unk{background:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}
+
+/* tiles, tables, application cards */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow);border-top:4px solid var(--accent)}
+.tile b{display:block;font-size:30px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:12.5px;font-weight:600}
+.tile.w{border-top-color:#e5a02a} .tile.c{border-top-color:var(--crit)} .tile.o{border-top-color:var(--ok)}
+.tblwrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:700;color:var(--muted);text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr[data-act]{cursor:pointer}
+tbody tr[data-act]:hover{background:var(--accent-soft)}
+td small{display:block;color:var(--muted);font-size:12px}
+.num{font-variant-numeric:tabular-nums}
+.acards{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}
+.acard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;gap:14px;transition:transform .15s,border-color .15s}
+.acard:hover{border-color:var(--accent);transform:translateY(-2px)}
+.acard .ah{display:flex;gap:12px;align-items:center}
+.acard h3{font-size:16px;font-weight:800;line-height:1.25}
+.acard .ah>.pill{margin-left:auto}
+.astats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.astats div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.astats b{display:block;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.astats span{font-size:12px;color:var(--muted);font-weight:600}
+.af{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.alegend{display:flex;gap:6px;flex-wrap:wrap}
+.hbar{display:flex;height:9px;border-radius:99px;overflow:hidden;background:var(--bg2)}
+.hbar i{display:block;height:100%}
+.s-ok{background:var(--ok)} .s-soon{background:#f0c36a} .s-seen{background:#e5a02a} .s-eol{background:var(--crit)}
+
+/* icons */
+.ico{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:var(--tc,var(--accent));background:color-mix(in srgb,var(--tc,var(--accent)) 14%,var(--panel))}
+.ico.big{width:46px;height:46px;border-radius:14px}
+.tier-client{--tc:var(--t-client)} .tier-edge{--tc:var(--t-edge)} .tier-web{--tc:var(--t-web)} .tier-api{--tc:var(--t-api)} .tier-app{--tc:var(--t-app)} .tier-mw{--tc:var(--t-mw)} .tier-db{--tc:var(--t-db)}
+.ns{color:var(--muted);font-size:12px;margin-top:2px;font-family:var(--mono)}
+
+/* service map */
+.mtool{flex:none;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.mtool .fld{display:flex;gap:8px;align-items:center;color:var(--muted);font-weight:600;font-size:13px}
+.srch{min-width:170px;flex:1 1 170px;max-width:300px}
+.mbody{flex:1;min-height:0;display:flex}
+.mcanvas{position:relative;flex:1;min-width:0;overflow:hidden;background-color:var(--bg);background-image:radial-gradient(var(--dot) 1.3px,transparent 1.3px);background-size:26px 26px;cursor:grab;touch-action:none}
+.mcanvas.panning{cursor:grabbing}
+#world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+#world.smooth{transition:transform .45s cubic-bezier(.2,.7,.2,1)}
+.layer{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:1}
+.zone{position:absolute;border-radius:26px;border:2px dashed color-mix(in srgb,var(--zc) 55%,transparent);background:color-mix(in srgb,var(--zc) 7%,transparent);z-index:0}
+.zone .zl{position:absolute;left:20px;top:-15px;background:var(--bg);padding:3px 12px;border-radius:999px;border:2px solid color-mix(in srgb,var(--zc) 60%,transparent);color:var(--zc);font-weight:800;font-size:12.5px;display:flex;gap:9px;align-items:baseline;white-space:nowrap}
+.zone .zl small{font:500 11px var(--mono);opacity:.85}
+.z-DMZ{--zc:#c27b0e} .z-App{--zc:#2f5bea} .z-DB{--zc:#5b4bd1} .z-Infra,.z-Plat{--zc:#667085} .z-Svc{--zc:#0e8fb3}
+:root[data-theme="dark"] .z-App{--zc:#7b9cff} :root[data-theme="dark"] .z-DB{--zc:#9a8cff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .z-App{--zc:#7b9cff} :root:not([data-theme="light"]) .z-DB{--zc:#9a8cff}}
+.edge{fill:none;stroke:var(--wire);stroke-width:2.2}
+.edge.flow{stroke-dasharray:8 6;animation:dash .9s linear infinite}
+.edge.host{stroke-dasharray:3 5;stroke-width:1.6;opacity:.65}
+.edge.dep{stroke-width:1.6;opacity:.45}
+.edge.down{stroke:var(--accent);stroke-width:3;opacity:1;stroke-dasharray:8 6;animation:dash .9s linear infinite}
+.edge.up{stroke:var(--crit);stroke-width:3;opacity:1;stroke-dasharray:8 6;animation:dash .9s linear infinite}
+.edge.dim{opacity:.08}
+@keyframes dash{to{stroke-dashoffset:-14}}
+@media (prefers-reduced-motion:reduce){.edge.flow,.edge.down,.edge.up{animation:none}}
+#m-n path{fill:var(--wire)} #m-d path{fill:var(--accent)} #m-u path{fill:var(--crit)}
+#elabels{position:absolute;left:0;top:0;z-index:3;pointer-events:none}
+.elabel{position:absolute;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font:600 11px var(--mono);color:var(--muted);white-space:nowrap}
+.elabel.dim{opacity:.1}
+.node{position:absolute;z-index:2;background:var(--panel);border:2px solid var(--line);border-radius:16px;box-shadow:var(--shadow);cursor:pointer;user-select:none;overflow:hidden;transition:opacity .15s,box-shadow .15s,border-color .15s}
+.node::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tc,var(--accent))}
+.node:hover{border-color:var(--tc,var(--accent))}
+.node.self{border-color:var(--accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--accent) 24%,transparent),var(--shadow)}
+.node.down{border-color:var(--accent)}
+.node.up{border-color:var(--crit);box-shadow:0 0 0 4px color-mix(in srgb,var(--crit) 20%,transparent),var(--shadow)}
+.node.dim{opacity:.25}
+.nh{display:flex;align-items:center;gap:11px;padding:15px 14px 0}
+.nt{font-weight:800;line-height:1.2}
+.nh>span:nth-child(2){min-width:0}
+.nb{display:flex;align-items:center;gap:9px;padding:11px 14px 13px}
+.dots{display:flex;gap:4px;flex-wrap:wrap}
+.dots .dot{width:11px;height:11px}
+.cnt{font-size:12px;color:var(--muted);font-weight:600}
+.nb .pill{margin-left:auto}
+.chev{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:8px;width:28px;height:28px;display:grid;place-items:center;cursor:pointer;color:var(--muted);flex:none}
+.chev:hover{border-color:var(--accent);color:var(--accent)}
+.chev svg{transition:transform .2s}
+.chev[aria-expanded="true"] svg{transform:rotate(180deg)}
+.rows{padding:0 10px 12px;display:flex;flex-direction:column;gap:4px}
+.crow{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:9px;background:var(--bg);font-size:12.5px;cursor:pointer}
+.crow:hover{background:var(--accent-soft)}
+.crow.selrow{outline:2px solid var(--accent)}
+.crow .ci-i{color:var(--tc);display:grid}
+.crow .cn{font:600 12px var(--mono)}
+.crow .cip{margin-left:auto;color:var(--muted);font:11px var(--mono)}
+.n-client{border-radius:999px;background:var(--bg2);border-style:dashed}
+.n-client::before{display:none}
+.n-client .nh{padding:14px 18px}.n-client .ns{white-space:normal}
+.n-app{--tc:var(--accent)}
+.n-app .ah2{display:flex;justify-content:space-between;align-items:center;padding:0 14px}
+.n-app .abody{padding:10px 14px 0}
+.n-app .astat{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin:8px 0 10px;font-weight:600}
+.n-app .open{margin:0 14px;width:calc(100% - 28px)}
+.n-plat{--tc:var(--t-client)}
+.n-plat .nh{padding:14px 12px 0}
+.n-plat .nt{font:700 12.5px var(--mono)}
+.n-plat .ico{width:32px;height:32px;border-radius:9px}
+.n-plat .nb{padding:6px 12px 10px}
+.zoomctl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);box-shadow:var(--shadow);z-index:6}
+.zbtn{border:0;background:none;width:38px;height:36px;font-size:18px;font-weight:700;cursor:pointer;color:var(--ink)}
+.zbtn+.zbtn{border-top:1px solid var(--line)}
+.zbtn:hover{background:var(--bg2)}
+.mlegend{position:absolute;left:16px;bottom:16px;z-index:6;display:flex;flex-wrap:wrap;gap:6px 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-size:12.5px;color:var(--muted);font-weight:600;box-shadow:var(--shadow);max-width:calc(100% - 100px)}
+.mlegend span{display:inline-flex;align-items:center;gap:7px}
+.mlegend .ln{width:22px;height:0;border-top:3px solid var(--accent)}
+.mlegend .ln.r{border-color:var(--crit)}
+.mlegend .ln.g{border-color:var(--wire);border-top-style:dashed;border-top-width:2px}
+.hint{white-space:nowrap;position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:var(--bar);color:var(--bar-ink);border-radius:999px;padding:8px 10px 8px 18px;display:flex;gap:14px;align-items:center;font-size:13px;box-shadow:var(--shadow);max-width:calc(100% - 24px)}
+.hint button{white-space:nowrap;border:0;background:#ffffff24;color:inherit;border-radius:999px;padding:4px 12px;cursor:pointer;font-weight:700}
+
+/* inspector */
+.insp{width:330px;flex:none;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:20px 20px 32px}
+.insp h2{font-size:18px;margin:0 0 3px;font-weight:800;line-height:1.25}
+.ihead{display:flex;gap:13px;align-items:center;margin-bottom:14px}
+.ih{font-size:11.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:20px 0 8px}
+.ilist{display:flex;flex-direction:column;gap:6px}
+.irow{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:11px;padding:9px 12px;cursor:pointer;width:100%}
+.irow:hover{border-color:var(--accent);background:var(--accent-soft)}
+.irow .ir-t{display:flex;flex-direction:column;min-width:0}
+.irow small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.impact,.depends{border-radius:13px;padding:12px 14px;margin:14px 0 0}
+.impact{background:var(--crit-soft);border:1px solid color-mix(in srgb,var(--crit) 35%,transparent)}
+.depends{background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+.ib-h{font-weight:800;font-size:12.5px;margin-bottom:5px}
+.impact .ib-h{color:var(--crit)} .depends .ib-h{color:var(--accent)}
+.ichips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ichip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;cursor:pointer}
+.ichip:hover{border-color:var(--accent);color:var(--accent)}
+.empty-i{text-align:center;padding:10px 4px}
+.tip{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);margin:7px 0}
+.tip b{color:var(--ink)}
+dl.kv{display:grid;grid-template-columns:112px 1fr;gap:8px 12px;margin:14px 0}
+dl.kv dt{color:var(--muted);font-size:12.5px;font-weight:600}
+dl.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.linkbtn{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;text-align:left;font:inherit;font-weight:600}
+.linkbtn:hover{text-decoration:underline}
+
+/* drawer (inventory) */
+.drawer{position:fixed;right:0;top:46px;bottom:0;width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(10,20,40,.2);z-index:30;overflow:auto;padding:18px 20px 30px}
+.drawer[hidden]{display:none}
+.dr-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px}
+.dr-top h2{font-size:18px;margin:0 0 6px;font-weight:800}
+.list{display:flex;flex-direction:column;gap:6px;margin:8px 0 14px}
+.list .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.banner{margin:12px 0;padding:11px 15px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--accent);display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.banner.hint2{background:var(--bg2);border-color:var(--line);color:var(--muted)}
+
+/* mapping, import, board, gate */
+.mrow{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--tc);border-radius:14px;padding:14px 16px;margin-bottom:14px;box-shadow:var(--shadow)}
+.mrow .mh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.mrow .mh b{font-size:15px;font-weight:800}
+.mrow .add{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.mrow .add .inp{flex:1;min-width:180px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--mono);padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg)}
+.chip.empty{background:var(--warn-soft);color:var(--warn);border-color:transparent;font-family:var(--sans)}
+.chip .x{border:0;background:none;padding:0 0 0 2px;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
+.chip .x:hover{color:var(--crit)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.res{margin-top:12px;padding-left:18px}
+.res li{margin:5px 0}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:16px;background:var(--panel);display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.board{display:grid;grid-template-columns:repeat(4,minmax(230px,1fr));gap:14px;overflow-x:auto;align-items:start}
+.col{background:var(--bg2);border-radius:14px;padding:12px;min-height:170px}
+.col h2{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.kcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-top:10px;box-shadow:var(--shadow)}
+.kcard b{display:block;margin-bottom:2px;font-weight:800}
+.kcard .acts{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.chk{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-bottom:1px solid var(--line)}
+.chk:last-child{border-bottom:0}
+.chk .st{flex:none;margin-top:2px}
+.verdict{font-size:16px;padding:9px 16px}
+pre{margin:0;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow:auto;font:12px/1.55 var(--mono)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--bar);color:var(--bar-ink);padding:10px 18px;border-radius:12px;z-index:50;box-shadow:var(--shadow);max-width:90vw;font-weight:600}
+.toast[hidden]{display:none}
+
+/* search box with type */
+.sbox{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:9px;background:var(--panel);overflow:hidden;min-width:0}
+.sbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+.sbox select{border:0;border-right:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 13px var(--sans);padding:7px 8px 7px 11px;cursor:pointer}
+.sbox input{border:0;background:none;color:var(--ink);font:inherit;padding:7px 11px;min-width:0;flex:1;outline:none}
+.mtool .sbox{flex:1 1 180px;min-width:180px;max-width:380px}
+.mtool .fld{font-size:0}
+.mtool .fld select{font-size:13.5px;padding:7px 8px}
+.mtool{gap:10px 12px;padding:10px 14px}
+.mtool .seg button{padding:7px 11px}
+.mtool .sbox select{max-width:104px;flex:none}
+.mtool .sbox input{min-width:0}
+.crumb .cur{max-width:190px}
+.mrow .add .sbox{flex:1;min-width:280px}
+/* compact application cards */
+.acards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.acard{padding:12px 14px;gap:9px;border-radius:14px}
+.acard .ico{width:34px;height:34px;border-radius:10px}
+.acard h3{font-size:14.5px}
+.aline{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted)}
+.aline b{color:var(--ink);font-weight:800}
+.acard .hbar{height:6px}
+.acard .alegend .pill{padding:3px 8px;font-size:11.5px}
+.tile{padding:10px 14px}
+.tile b{font-size:24px}
+.tiles{gap:12px;margin-bottom:16px}
+.n-app .nt,.n-app .ns{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-app .nh{padding:12px 12px 0}
+.n-app .nb{padding:8px 12px 10px}
+/* breadcrumb in map toolbar */
+.crumb{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;min-width:0}
+.crumb .sep{color:var(--muted);font-weight:400}
+.crumb button{border:0;background:none;padding:4px 8px;border-radius:8px;cursor:pointer;color:var(--accent);font-weight:700}
+.crumb button:hover{background:var(--accent-soft)}
+.crumb button.cur{color:var(--ink);cursor:default}
+.crumb button.cur:hover{background:none}
+.crumb .cur{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Azure DevOps style list */
+.sub2{color:var(--muted);font-size:13.5px}
+.cmdbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0 10px}
+.cmdbar .sbox{flex:1 1 360px;max-width:520px}
+.chkl{display:flex;gap:7px;align-items:center;color:var(--muted);font-weight:600;font-size:13px}
+.alist-wrap{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:auto}
+table.alist{font-size:13.5px}
+.alist th{position:sticky;top:0;background:var(--panel);padding:9px 14px;font-size:12px;border-bottom:1px solid var(--line)}
+.alist td{padding:0 14px;height:50px;border-bottom:1px solid var(--line)}
+.alist tr.grow td{height:36px;background:var(--bg);font-weight:800;font-size:12.5px;color:var(--ink);cursor:pointer}
+.alist tr.grow td span{color:var(--muted);font-weight:600;margin-left:8px}
+.alist tr.grow svg{vertical-align:-4px;margin-right:6px;transition:transform .15s}
+.alist tr.grow.shut svg{transform:rotate(-90deg)}
+.alist tr.arow:hover td{background:var(--accent-soft)}
+.alist tr.arow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.alist .nm{display:flex;align-items:center;gap:11px;min-width:0}
+.alist .nm b{font-weight:700}
+.alist .nm small{display:block;font-size:12px}
+.alist .hits{color:var(--accent);font-weight:600}
+.ico.sm{width:30px;height:30px;border-radius:8px}
+.hcell{display:flex;align-items:center;gap:10px;min-width:150px}
+.hcell .hbar{width:84px;height:7px;flex:none}
+.hcell span{font-size:12.5px;font-weight:600}
+.hcell .bad{color:var(--crit)} .hcell .okc{color:var(--ok)} .hcell .mid{color:var(--warn)}
+/* detail panel: status chip, grey fact tiles, reasons, full-width buttons */
+.imeta{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:12px;min-height:34px}
+.xbtn{width:34px;height:34px;border-radius:50%;border:0;background:var(--bg2);color:var(--muted);font-size:20px;line-height:1;cursor:pointer}
+.xbtn:hover{background:var(--line)}
+.schip{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:4px 12px 4px 5px;font-size:13px;font-weight:700;margin-bottom:10px}
+.schip i{font-style:normal;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-size:12px;color:#fff;font-weight:800}
+.schip.crit{background:var(--crit-soft);color:var(--crit)} .schip.crit i{background:var(--crit)}
+.schip.warn{background:var(--warn-soft);color:var(--warn)} .schip.warn i{background:#dd851f}
+.schip.ok{background:var(--ok-soft);color:var(--ok)} .schip.ok i{background:var(--ok)}
+.insp h2.big{font-size:24px;line-height:1.2;font-weight:800;margin:0 0 16px;overflow-wrap:anywhere}
+.insp h2.big.mono{font-family:var(--mono);font-size:21px}
+.prog{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:7px}
+.prog b{color:var(--ink)}
+.insp .hbar{height:9px;margin-bottom:16px}
+.tiles2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}
+.tile2{background:var(--bg);border-radius:14px;padding:12px 14px;min-width:0}
+.tile2 .tk{font-size:12.5px;color:var(--muted);margin-bottom:5px}
+.tile2 .tv{font-size:15px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.tile2 .tv.mono{font-family:var(--mono);font-size:13px}
+.tile2.wide{grid-column:1/-1}
+.why{background:var(--bg);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:9px;font-size:13.5px}
+.why>div{display:flex;gap:10px;align-items:flex-start}
+.wd{flex:none;width:7px;height:7px;border-radius:50%;margin-top:7px;background:var(--muted)}
+.wd.crit{background:var(--crit)} .wd.warn{background:#dd851f} .wd.ok{background:var(--ok)}
+.bigbtns{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.bigbtn{display:block;width:100%;padding:14px;border-radius:12px;border:0;font-weight:700;font-size:14.5px;text-align:center;cursor:pointer}
+.bigbtn.primary{background:var(--accent);color:var(--accent-ink)}
+.bigbtn.primary:hover{filter:brightness(1.12)}
+.bigbtn.tint{background:var(--accent-soft);color:var(--accent)}
+.bigbtn.tint:hover{filter:brightness(.97)}
+@media (max-width:900px){
+  .mbody{flex-direction:column}
+  .insp{width:auto;height:40%;border-left:0;border-top:1px solid var(--line)}
+}
+@media (max-width:760px){
+  .shell{flex-direction:column}
+  .rail{width:auto;display:flex;gap:4px;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line)}
+  .rail h3{display:none}
+  .rail a{white-space:nowrap}
+  main{padding:18px 16px 40px}
+  .crumbs{display:none}
+  .mlegend{display:none}
+}
+@media (prefers-reduced-motion:no-preference){ .btn,.irow,.chev{transition:border-color .12s,background .12s} }
+
+/* ===== NETWORK-APP THEME: flat, light, blue-accent look inspired by network-management apps (topology maps, slim nav, dense tables). No logo, not official. ===== */
+:root{
+  --sans:"Inter","Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --bg:#f6f6f8; --bg2:#eceef2; --panel:#ffffff; --ink:#212327; --muted:#7d8189; --line:#e3e5ea; --dot:#dcdee4;
+  --accent:#7a1a3c; --accent-soft:#f1e8eb; --accent-ink:#ffffff;
+  --ok:#1a7f4b; --ok-soft:#e1f3e8; --warn:#b5650d; --warn-soft:#fbead2; --crit:#dc2626; --crit-soft:#fae1e1;
+  --bar:#ffffff; --bar-ink:#212327; --wire:#a3a7b0;
+  --t-client:#7d8189; --t-edge:#dd851f; --t-web:#2a7fa8; --t-api:#7a1a3c; --t-app:#1a7f4b; --t-mw:#a8326a; --t-db:#4b3f8f;
+  --shadow:0 1px 2px rgba(33,35,39,.05);
+}
+.top{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);height:48px}
+.top .crumbs,.top .crumbs i{color:var(--muted)}
+.top b{color:var(--ink);font-weight:700}
+.mark{background:var(--accent);border-radius:7px}
+.rail{background:#fff;border-right:1px solid var(--line)}
+.rail a{border-radius:8px;font-weight:500}
+.rail a[aria-current="page"]{box-shadow:none;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.z-DMZ{--zc:#dd851f} .z-App{--zc:#7a1a3c} .z-DB{--zc:#4b3f8f}
+.btn{border-radius:8px;font-weight:600}
+.btn.primary,.bigbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.bigbtn{border-radius:8px;padding:11px;font-weight:600}
+.seg{border-radius:8px;background:var(--bg2);border-color:transparent;padding:2px}
+.seg button{border-radius:6px}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(33,35,39,.12)}
+h1{color:var(--ink);font-weight:700;letter-spacing:-.01em}
+.hint{background:var(--accent-soft);color:var(--accent)}
+.node{border-radius:10px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(33,35,39,.06)}
+.tile2{background:var(--bg);border-radius:8px}
+.why{border-radius:8px}
+.schip{border-radius:6px;padding:3px 10px 3px 4px}
+.schip i{border-radius:4px}
+.insp h2.big{font-size:20px;font-weight:700}
+.mtool{background:#fff}
+
+/* ===== TYPE: humanist sans (Lato-style) at app sizes ===== */
+:root{--sans:"Lato","Carlito","Source Sans 3","Segoe UI",system-ui,sans-serif;--mono:"Lato","Carlito","Segoe UI",system-ui,sans-serif}
+body{font-size:15px;line-height:1.45}
+h1{font-size:26px;font-weight:600;letter-spacing:0}
+h2,.insp h2.big{font-weight:600}
+.insp h2.big{font-size:24px}
+.rail a{font-size:16px;font-weight:400;padding:10px 12px}
+.rail a[aria-current="page"]{font-weight:500}
+.rail .lbl,.rail h3,.rail small{font-size:13px;letter-spacing:.1em}
+.ns,.elabel,.zone .zl small,.crow .cip,.n-plat .nt{font-family:var(--sans)}
+.ns{font-size:12.5px;color:var(--muted)}
+.nt{font-size:15px;font-weight:600}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.ih,.tile2 .tk,.imeta{letter-spacing:.02em}
+.ih{font-size:12.5px;letter-spacing:.1em;font-weight:500;text-transform:uppercase;color:var(--muted)}
+.tile2 .tv{font-size:16px;font-weight:600}
+.tile2 .tk{font-size:13px}
+.btn,.seg button,.sbox select{font-weight:500;font-size:14px}
+.bigbtn{font-weight:600}
+.pill{font-weight:600}
+.dash .num,.kpi b,.stat b{font-weight:400}
+
+/* ===== map node text a notch bigger; menu uniform ===== */
+.node .nt{font-size:16.5px;font-weight:600;line-height:1.2}
+.node .ns{font-size:13.5px}
+.node .nb,.node .nb *{font-size:13px}
+.node .pill{font-size:12.5px}
+.n-plat .nt{font-size:15px}
+.zone .zl{font-size:13px} .zone .zl small{font-size:12px}
+.elabel{font-size:12px}
+.rail a,.rail a[aria-current="page"]{font-size:16px;font-weight:500;line-height:1.3;padding:10px 12px}
+.rail a .n{font-size:13px;font-weight:500}
+.rail h3{font-size:13px;font-weight:600;letter-spacing:.1em}
+
+/* ===== map text: larger, readable ===== */
+.node .nt{font-size:18px}
+.node .ns{font-size:14.5px}
+.node .nb,.node .nb *{font-size:14px}
+.node .pill{font-size:13.5px}
+.n-plat .nt{font-size:16.5px}
+.n-app .nt{font-size:18px}
+.zone .zl{font-size:15px} .zone .zl small{font-size:13.5px}
+.elabel{font-size:13.5px;padding:3px 10px}
+.node .ns,.node .nt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.n-plat .ns{white-space:normal}
+
+/* compact application list */
+table.alist.compact{font-size:14px}
+.alist.compact th{padding:8px 12px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.alist.compact td{height:38px;padding:3px 12px;white-space:nowrap}
+.alist.compact th.r,.alist.compact td.r{text-align:right}
+.alist.compact tr.grow td{height:32px}
+.alist.compact .an{font-weight:700;font-size:14.5px}
+.alist.compact .dash{color:var(--dot)}
+.alist.compact td b.bad{color:var(--crit)} .alist.compact td b.mid{color:var(--warn)}
+.alist.compact small.inl{display:inline;margin-left:6px;color:var(--muted);font-size:12px}
+.alist.compact .hits{display:block;font-size:12px}
+.alist.compact .pill{font-size:12px;padding:1px 9px}
+
+/* ===== Azure DevOps-style hub page (applications) ===== */
+main.ado{background:#fff;padding:0 24px 32px}
+.crumb2{display:flex;align-items:center;gap:6px;font-size:13px;color:#605e5c;padding:12px 0 2px}
+.crumb2 a{color:#605e5c;text-decoration:none} .crumb2 a:hover{text-decoration:underline;color:var(--ink)}
+.crumb2 i{font-style:normal;color:#a19f9d} .crumb2 span{color:var(--ink)}
+.ptitle{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid #edebe9}
+.ptitle h1{font-size:20px;font-weight:600;margin:0}
+.ptitle .sp,.fbar .sp{flex:1}
+.cbtn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border:1px solid #c8c6c4;background:#fff;color:var(--ink);border-radius:2px;font-size:14px;font-weight:600;cursor:pointer}
+.cbtn:hover{background:#f3f2f1}
+.fbar{display:flex;align-items:center;gap:16px;padding:12px 0 8px}
+main.ado .sbox{flex:0 1 460px;border-radius:2px;border-color:#8a8886;height:32px}
+main.ado .sbox select,main.ado .sbox input{padding-top:0;padding-bottom:0;font-size:14px}
+.fchips{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 0 12px}
+.fchips .fl{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:#605e5c;margin-right:4px}
+.fchips .fchip{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border:1px solid #c8c6c4;border-radius:14px;background:#fff;font-size:13.5px;color:var(--ink);cursor:pointer}
+.fchips .fchip i{font-style:normal;font-size:12px;color:#605e5c}
+.fchips .fchip:hover{background:#f3f2f1}
+.fchips .fchip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.fchips .fchip.on i{color:var(--accent)}
+.fchips .clr{border:0;background:none;color:var(--accent);font-size:13.5px;cursor:pointer;padding:0 6px}
+.fchips .clr:hover{text-decoration:underline}
+main.ado .alist-wrap{border:0;border-top:1px solid #edebe9;border-radius:0;overflow:auto}
+main.ado .alist.compact th{background:#fff;color:#605e5c;font-size:12.5px;font-weight:600;border-bottom:1px solid #edebe9;padding:7px 12px}
+main.ado .alist.compact th.srt{cursor:pointer;user-select:none}
+main.ado .alist.compact th.srt:hover{background:#f3f2f1;color:var(--ink)}
+main.ado .alist.compact th .sa{margin-left:6px;vertical-align:-1px;opacity:0;transition:opacity .1s}
+main.ado .alist.compact th.srt:hover .sa{opacity:.45}
+main.ado .alist.compact th.on{color:var(--ink)} main.ado .alist.compact th.on .sa{opacity:1}
+main.ado .alist.compact th.on.asc .sa{transform:rotate(180deg)}
+main.ado .alist.compact td{border-bottom:1px solid #f3f2f1;height:40px}
+main.ado .alist.compact tr.arow:hover td{background:#f3f2f1}
+main.ado .alist.compact tr.arow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+main.ado .alist.compact tr.grow td{background:#faf9f8;border-bottom:1px solid #edebe9;font-size:13.5px;font-weight:600;height:34px}
+main.ado .alist.compact .an{font-weight:600}
+main.ado .alist.compact th,main.ado .alist.compact td{padding-left:9px;padding-right:9px}
+main.ado .alist.compact .hbar{width:64px}
+main.ado .alist.compact .hcell{gap:7px}
+main.ado .alist .empty{height:80px;text-align:center;color:#605e5c}
+main.ado .alist.compact .pill{border-radius:2px}
+
+/* ===== AZURE DEVOPS LOOK, ALL PAGES: Fluent blue, Segoe UI, flat square controls ===== */
+:root{
+  --sans:"Segoe UI","Segoe UI Web (West European)",-apple-system,BlinkMacSystemFont,Roboto,"Helvetica Neue",sans-serif;
+  --mono:Consolas,"Cascadia Mono",Menlo,monospace;
+  --bg:#faf9f8; --bg2:#f3f2f1; --panel:#ffffff; --ink:#323130; --muted:#605e5c; --line:#edebe9; --dot:#d2d0ce;
+  --accent:#0078d4; --accent-soft:#deecf9; --accent-ink:#ffffff;
+  --ok:#107c10; --ok-soft:#dff6dd; --warn:#8a5a00; --warn-soft:#fff4ce; --crit:#a4262c; --crit-soft:#fde7e9;
+  --bar:#0078d4; --bar-ink:#ffffff; --wire:#8a8886;
+  --t-client:#605e5c; --t-edge:#ca5010; --t-web:#0078d4; --t-api:#5c2d91; --t-app:#107c10; --t-mw:#b146c2; --t-db:#004e8c;
+  --shadow:0 1px 2px rgba(0,0,0,.08);
+}
+body{font-size:14px;color:var(--ink)}
+.mono{font-family:var(--mono);font-size:13px}
+.top{background:#0078d4;color:#fff;border-bottom:0;height:44px}
+.top .brand{background:none;color:#fff;margin:0;padding:0 18px}
+.top b,.top .brand b{color:#fff;font-weight:600;font-size:16px}
+.mark{background:#fff;border-radius:2px;width:16px;height:16px}
+.top .proto{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:2px;font-weight:600}
+.rail{background:#faf9f8;border-right:1px solid var(--line);width:232px;padding:10px 0}
+.rail h3{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--muted);margin:14px 16px 6px}
+.rail a,.rail a[aria-current="page"]{border-radius:0;padding:8px 16px;font-size:14px;font-weight:400;color:var(--ink);gap:10px}
+.rail a svg{color:var(--muted)}
+.rail a:hover{background:#f3f2f1}
+.rail a[aria-current="page"]{background:#edebe9;box-shadow:inset 3px 0 0 var(--accent);font-weight:600;color:var(--ink)}
+.rail a[aria-current="page"] svg{color:var(--accent)}
+.rail a .n{font-size:12px}
+main.ado{background:#fff;padding:0 24px 32px}
+main.ado h1{font-size:20px;font-weight:600;color:var(--ink);margin:6px 0 8px;letter-spacing:0}
+main.ado .lead,main.ado .sub2{color:var(--muted);font-size:14px;margin:0 0 12px}
+main.ado h2{font-size:16px;font-weight:600}
+.crumb2 .cur{color:var(--ink)}
+/* controls */
+.btn,.inp,.sbox,.seg,.seg button,select.inp,textarea.inp,.cbtn,.bigbtn{border-radius:2px}
+.btn{height:32px;padding:0 12px;border:1px solid #8a8886;background:#fff;color:var(--ink);font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
+.btn:hover{background:#f3f2f1}
+.btn.primary,.bigbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover,.bigbtn.primary:hover{background:#106ebe;border-color:#106ebe;filter:none}
+.btn.sm{height:26px;padding:0 9px;font-size:13px}
+.bigbtn.tint{background:#fff;color:var(--ink);border:1px solid #8a8886} .bigbtn{padding:8px;font-weight:600}
+.inp,select.inp{border:1px solid #8a8886;height:32px;padding:0 9px;background:#fff}
+textarea.inp{border:1px solid #8a8886}
+.sbox{border:1px solid #8a8886;background:#fff} .sbox select{background:#f3f2f1;border-right:1px solid #8a8886;font-weight:400}
+.sbox:focus-within,.inp:focus{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.seg{background:#fff;border:1px solid #8a8886;padding:0;overflow:hidden}
+.seg button{border-radius:0;font-weight:400;color:var(--ink);padding:6px 12px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;box-shadow:none}
+.pill{border-radius:2px;font-weight:600}
+.chip,.fchip,.fchips .fchip{border-radius:14px}
+.hint{background:#deecf9;color:#004578;border-radius:2px}
+.tip{background:#f3f2f1;border-radius:2px}
+/* tables */
+.tblwrap{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:#fff}
+main.ado table:not(.alist) th{background:#fff;color:var(--muted);font-weight:600;font-size:12.5px;border-bottom:1px solid var(--line);padding:8px 12px}
+main.ado table:not(.alist) td{padding:7px 12px;border-bottom:1px solid #f3f2f1}
+main.ado table:not(.alist) tbody tr:hover td{background:#f3f2f1}
+main.ado .card,main.ado .panel,main.ado .box,main.ado .tilebox{border-radius:2px;box-shadow:none;border:1px solid var(--line)}
+main.ado details{border-radius:2px;box-shadow:none}
+main.ado .alist-wrap{border-radius:0}
+.bar{margin:10px 0}
+/* map */
+.mtool{background:#fff;border-bottom:1px solid var(--line)}
+.node{border-radius:4px;box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.zone{border-radius:6px}
+.insp,#insp{background:#fff}
+.tile2,.why{border-radius:2px;background:#faf9f8;border:1px solid var(--line)}
+.schip{border-radius:2px}
+.z-DMZ{--zc:#ca5010} .z-App{--zc:#0078d4} .z-DB{--zc:#004e8c}
+.drawer{border-radius:0}
+.toast{border-radius:2px}
+
+/* one font everywhere: names, IPs and codes use the same sans as the rest */
+:root{--mono:var(--sans)}
+.mono,b.mono,td.mono,.nm .mono,.crow .cn,.crow .cip,.chip,.elabel,.ns,.n-plat .nt,.zone .zl small,small.mono,.kv .mono,.tile2 .tv.mono,.insp h2.big.mono,.linkbtn.mono{font-family:var(--sans)!important}
+.mono,.elabel,.crow .cip,.tile2 .tv.mono{font-variant-numeric:tabular-nums}
+.insp h2.big.mono{font-size:20px}
+main.ado .alist.compact small.inl2{display:block;color:var(--muted);font-size:12.5px;line-height:1.2}
+.ptitle .tot2{color:var(--muted);font-size:14px}
+.cbtn{text-decoration:none}
+main.ado .alist.compact .empty{height:80px;text-align:center;color:var(--muted)}
+#inv-body td{white-space:normal} #inv-body td:first-child,#inv-body td:nth-child(2){white-space:nowrap}
+#inv-body td:nth-child(6){min-width:150px}
+
+/* ===== branding, settings, import and mapping in the same hub style ===== */
+.blogo{display:inline-grid;place-items:center;background:#fff;border-radius:3px;padding:3px 6px;height:28px}
+.blogo img{display:block;max-height:22px;max-width:110px;width:auto;height:auto}
+.setcard{border:1px solid var(--line);border-radius:2px;padding:18px 20px;max-width:760px}
+.setcard h2{margin:0 0 12px;font-size:16px;font-weight:600}
+.setrow{display:grid;grid-template-columns:170px 1fr;gap:12px;padding:12px 0;border-top:1px solid #f3f2f1;align-items:start}
+.setrow>label{font-weight:600;padding-top:6px}
+.setrow .inp{width:100%;max-width:420px}
+.hlp{font-size:12.5px;margin-top:6px}
+.brandprev{background:#0078d4;color:#fff;border-radius:2px;padding:8px 6px;display:inline-block;min-width:260px}
+.brandprev .brand{background:none;color:#fff;padding:0 12px;display:flex;align-items:center;gap:10px}
+.brandprev .brand b{color:#fff;font-weight:600;font-size:16px}
+main.ado .ptitle .cbtn{align-self:center}
+main.ado .lead{max-width:880px;margin:10px 0 14px}
+main.ado .drop{border:1px dashed #8a8886;border-radius:2px;background:#faf9f8}
+main.ado .panel,main.ado details.panel,main.ado .mrow,main.ado .tile,main.ado .banner,main.ado .setcard{border-radius:2px;box-shadow:none;border:1px solid var(--line)}
+main.ado .mrow{border-left-width:3px;background:#fff;margin:10px 0}
+main.ado .mrow .mh b{font-size:15px;font-weight:600}
+main.ado .tile{background:#faf9f8}
+main.ado .tile b{font-weight:600}
+main.ado .chips .chip{border-radius:14px;background:#faf9f8}
+main.ado details.panel summary{font-weight:600}
+main.ado .tblwrap table td,main.ado .tblwrap table th{padding:7px 12px}
+main.ado .bar{margin:12px 0}
+main.ado .two h2{margin:6px 0 8px}
+main.ado pre,main.ado textarea.inp{border-radius:2px;background:#faf9f8}
+main.ado ul.res{padding-left:0;list-style:none}
+main.ado ul.res li{padding:7px 0;border-bottom:1px solid #f3f2f1}
+/* logo fits the bar: one tight tile, image fills it */
+.blogo{height:34px;padding:2px;border-radius:4px;background:#fff;display:inline-flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.blogo img{height:30px;width:auto;max-width:150px;max-height:30px;object-fit:contain;display:block;border-radius:2px}
+.top .brand{gap:10px}
+
+/* logo: no frame, no padding, image sits directly on the bar */
+.blogo{height:auto;padding:0;background:none;border-radius:0;overflow:visible;display:inline-flex}
+.blogo img{height:30px;width:auto;max-width:170px;max-height:30px;border-radius:4px;object-fit:contain;display:block}
+/* mapping board */
+.mgrid{display:grid;grid-template-columns:310px 1fr;gap:16px;align-items:start;margin:8px 0 16px}
+.pal{position:sticky;top:8px;border:1px solid var(--line);border-radius:2px;background:#fff;display:flex;flex-direction:column;max-height:calc(100vh - 150px);padding:12px;gap:10px;transition:background .1s,border-color .1s}
+.pal.over{background:#fde7e9;border-color:var(--crit)}
+.pal-h{display:flex;justify-content:space-between;align-items:baseline}
+.pal-h b{font-weight:600}
+.pal .inp{width:100%}
+.pk{display:flex;flex-wrap:wrap;gap:6px}
+.pk .fchip{height:26px;padding:0 10px;font-size:12.5px;border:1px solid #c8c6c4;border-radius:13px;background:#fff;cursor:pointer}
+.pk .fchip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.pal-list{overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:120px;flex:1}
+.pci{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:2px;padding:7px 9px;background:#fff;cursor:grab;user-select:none}
+.pci:hover{background:#f3f2f1}
+.pci.armed{border-color:var(--accent);background:var(--accent-soft)}
+.pci .pn{min-width:0;flex:1} .pci .pn b{display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pci small{color:var(--muted);font-size:12px}
+.pci .in{font-size:11.5px;background:#f3f2f1;border-radius:2px;padding:1px 6px;max-width:110px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.pci .in.free{background:#fff4ce;color:#8a5a00}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.eol{background:var(--crit)} .dot.seen,.dot.soon{background:#d29200} .dot.unk{background:#a19f9d}
+.pal-hint{display:none;text-align:center;color:var(--crit);font-size:12.5px}
+body.dnd-ci .pal-hint{display:block}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(230px,1fr));gap:14px;align-items:start}
+.lane{background:#faf9f8;border:1px dashed #c8c6c4;border-radius:2px;padding:10px;display:flex;flex-direction:column;gap:10px;min-height:160px}
+.lh2{display:flex;justify-content:space-between;align-items:baseline;padding:0 2px}
+.lh2 b{font-weight:600} .lh2 small{color:var(--muted);font-size:12px}
+.tcard{background:#fff;border:1px solid var(--line);border-top:3px solid var(--tc,var(--accent));border-radius:2px;padding:10px;box-shadow:0 1px 2px rgba(0,0,0,.06);transition:background .1s,box-shadow .1s}
+.tcard.over{background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent)}
+body.dnd-ci .tcard,body.dnd-flow .tcard{outline:1px dashed #8a8886;outline-offset:2px}
+.tcard .th{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.tcard .tt b{font-weight:600;font-size:14.5px;display:block} .tcard .tt small{color:var(--muted);font-size:12.5px}
+.tcard .ib{border:0;background:none;color:var(--muted);width:24px;height:24px;cursor:pointer;font-size:18px;line-height:1;border-radius:2px}
+.tcard .ib:hover{background:#f3f2f1;color:var(--crit)}
+.tbody{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;min-height:30px}
+.tbody .ph,.ph{color:#a19f9d;font-size:13px;border:1px dashed #d2d0ce;border-radius:2px;padding:7px 10px;width:100%;text-align:center}
+.ph.lone{border:0;padding:30px 0}
+.cchip{display:inline-flex;align-items:center;gap:7px;background:#faf9f8;border:1px solid var(--line);border-radius:12px;padding:3px 4px 3px 9px;font-size:13px;cursor:grab;user-select:none}
+.cchip:hover{background:#f3f2f1}
+.cchip .x,.fchip2 .x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;width:18px;height:18px;border-radius:50%;padding:0}
+.cchip .x:hover,.fchip2 .x:hover{background:#e1dfdd;color:var(--crit)}
+.tfl{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #f3f2f1;padding-top:8px;align-items:center}
+.fchip2{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;background:var(--accent-soft);color:#004578;border-radius:2px;padding:2px 4px 2px 8px}
+.fchip2 em{font-style:normal;opacity:.75}
+.lh{margin-left:auto;font-size:12.5px;font-weight:600;color:var(--accent);border:1px dashed var(--accent);border-radius:2px;padding:2px 9px;cursor:grab;user-select:none;background:#fff}
+.lh:hover{background:var(--accent-soft)}
+.dragging{opacity:.45}
+.empty2{color:var(--muted);text-align:center;padding:20px 0;font-size:13px}
+@media (max-width:1150px){.mgrid{grid-template-columns:1fr}.pal{position:static;max-height:360px}.lanes{grid-template-columns:1fr}}
+.fchip2{display:inline-block;line-height:20px;max-width:100%}
+.fchip2 .x{vertical-align:middle;margin-left:2px}
+.cchip{white-space:nowrap}
+
+/* flow dialog, map edit mode */
+.dlg-back{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:60;display:flex;align-items:center;justify-content:center}
+.dlg-back[hidden]{display:none}
+.dlg{background:#fff;border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.3);width:min(460px,92vw);padding:20px 22px}
+.dlg h2{margin:0 0 4px;font-size:18px;font-weight:600}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.frow label{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:13px}
+.frow .inp{width:100%;font-weight:400}
+.dact{display:flex;gap:8px;align-items:center}
+.dact .sp{flex:1}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fchip2[data-act]{cursor:pointer}
+.fchip2[data-act]:hover{background:#c7e0f4}
+.mbody{display:flex}
+.mbody .mcanvas{flex:1;min-width:0}
+
+.frow select.inp{height:32px}
+main.ado .pal .sbox.psb{flex:none;width:100%;height:32px;max-width:none;box-sizing:border-box;align-items:center;background:#fff;border-color:#8a8886;border-radius:2px}
+.psb svg{margin:0 0 0 9px;color:#605e5c;flex:none}
+.psb input{height:30px;padding:0 9px;font-size:14px;-webkit-appearance:none;appearance:none}
+.psb input::-webkit-search-cancel-button{cursor:pointer}
+.psb:hover{border-color:#323130}
+body.hosted .top{display:none}
+.railbrand{display:none;padding:2px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:12px;color:var(--ink)}
+body.hosted .railbrand{display:flex}
+.railbrand b{color:var(--ink)!important;font-size:15px!important}
+.railbrand .mark{background:var(--accent)!important;border-radius:3px!important}
+.demobox{margin:18px 4px 0;padding:10px 12px;border:1px solid #f1c78b;background:#fff4e0;border-radius:2px;font-size:13px;line-height:1.4;color:#6b4300}
+.demobox button{margin-top:8px;display:block}
+.emptyst{max-width:560px;margin:60px auto;text-align:center;color:var(--ink)}
+.emptyst h2{font-size:20px;font-weight:600;margin:0 0 8px}
+.emptyst p{color:var(--muted);margin:0 0 18px}
+.emptyst .gap{justify-content:center}
+.stbar{font-size:12px;color:var(--muted);margin-left:8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" id="brand"></div>
+  
+</header>
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="CMDB hub"></nav>
+  <main id="main"></main>
+</div>
+<aside class="drawer" id="drawer" hidden aria-label="Details"></aside>
+<div id="dls" hidden></div>
+<div class="dlg-back" id="dlg" hidden data-act="dlg-back"></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+/* ---------- constants and helpers ---------- */
+const TODAY_S='2026-12-20';
+const TODAY=new Date(TODAY_S+'T00:00:00Z');
+const DAY=864e5;
+const dateAgo=n=>new Date(TODAY.getTime()-n*DAY).toISOString().slice(0,10);
+const daysAgo=s=>Math.round((TODAY-new Date(s+'T00:00:00Z'))/DAY);
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const TL={client:'Clients',edge:'Edge',web:'Web tier',api:'API tier',app:'Application tier',mw:'Middleware',db:'Database'};
+const TIERS=Object.keys(TL);
+const TEAM={client:'—',edge:'Network Security',web:'Web Platform',api:'API Engineering',app:'Core Applications',mw:'Integration',db:'Database Admins'};
+const DEFLANE={edge:'DMZ',web:'DMZ',api:'App',app:'App',mw:'App',db:'DB'};
+const LANES=['External','DMZ','App','DB','Infra'];
+const LL={External:'External',DMZ:'DMZ',App:'App zone',DB:'DB zone',Infra:'Infrastructure'};
+const PROTO={edge:'HTTPS',web:'HTTPS',api:'HTTPS',app:'HTTP',mw:'AMQP',db:'TCP'};
+const LCIDR={prod:{DMZ:'10.10.0.0/24',App:'10.20.0.0/22',DB:'10.30.0.0/24'},dr:{DMZ:'10.110.0.0/24',App:'10.120.0.0/22',DB:'10.130.0.0/24'}};
+const ZONES=[['10.10.0.','DMZ','10.10.0.0/24'],['10.110.0.','DMZ','10.110.0.0/24'],['10.20.','App','10.20.0.0/22'],['10.120.','App','10.120.0.0/22'],['10.30.0.','DB','10.30.0.0/24'],['10.130.0.','DB','10.130.0.0/24'],['10.99.','Mgmt','10.99.0.0/24']];
+const LIFE={'Windows Server 2012 R2':'2023-10-10','Windows Server 2016':'2027-01-12','RHEL 7.9':'2024-06-30','Oracle Linux 7':'2024-12-31','VMware ESXi 7.0':'2025-10-02'};
+const CI_TYPES=['Server','Switch','Load balancer','Firewall','Hypervisor'];
+const STATES=['Discovered','Mapped','Attested','Retire candidate'];
+const HLABEL={eol:'End of life',seen:'Not seen',soon:'EOL soon',ok:'Healthy',unk:'Not in CMDB'};
+const HPILL={eol:'crit',seen:'warn',soon:'warn',ok:'ok',unk:'mute'};
+
+function zoneOf(ip){ for(const z of ZONES) if(ip&&ip.startsWith(z[0])) return z[1]; return 'Unknown'; }
+function lifecycle(os){
+  const k=Object.keys(LIFE).find(x=>(os||'').includes(x)), d=k?LIFE[k]:null; if(!d) return {state:'none'};
+  const left=-daysAgo(d);
+  if(left<0) return {state:'eol',date:d,days:-left};
+  return {state:left<=90?'soon':'ok',date:d,days:left};
+}
+function lifeText(os){
+  const l=lifecycle(os);
+  if(l.state==='none') return 'No lifecycle rule for this OS';
+  if(l.state==='eol') return 'Support ended '+l.date+' ('+l.days+' d ago)';
+  if(l.state==='soon') return 'Support ends '+l.date+' (in '+l.days+' d)';
+  return 'Supported until '+l.date;
+}
+const status=c=>(c.missing||daysAgo(c.lastSeen)>30)?'Not seen':'Active';
+function health(c){
+  if(!c) return 'unk';
+  const l=lifecycle(c.os);
+  if(l.state==='eol') return 'eol';
+  if(status(c)==='Not seen') return 'seen';
+  if(l.state==='soon') return 'soon';
+  return 'ok';
+}
+
+/* ---------- seed data (stands in for a Lansweeper export plus declared mappings) ---------- */
+function seed(){
+  let n=1000;
+  const mk=(type,name,ip,serial,os,model,kind,host,sw,seen)=>({id:'CI-'+(++n),type,name,ip,serial,os:os||'',model:model||'',kind:kind||'',host:host||'',switch:sw||'',lastSeen:seen?dateAgo(seen):TODAY_S,missing:false});
+  const S=(name,ip,serial,os,kind,model,host,sw,seen)=>mk('Server',name,ip,serial,os,model,kind,host,sw,seen);
+  const W19='Windows Server 2019',W16='Windows Server 2016',W12='Windows Server 2012 R2',R8='RHEL 8.6',R7='RHEL 7.9',O7='Oracle Linux 7',VM='VMware VM';
+  const cis=[
+    S('WEB-DMZ-01','10.10.0.11','SN-W001',W19,'VM',VM,'esx-dmz-01','SW-DMZ-01'),
+    S('WEB-DMZ-02','10.10.0.12','SN-W002',W19,'VM',VM,'esx-dmz-02','SW-DMZ-01'),
+    S('API-APP-01','10.20.0.21','SN-A001',R8,'VM',VM,'esx-app-01','SW-APP-01'),
+    S('API-APP-02','10.20.0.22','SN-A002',R8,'VM',VM,'esx-app-02','SW-APP-01'),
+    S('APP-APP-01','10.20.1.31','SN-A011',W16,'VM',VM,'esx-app-01','SW-APP-01'),
+    S('APP-APP-02','10.20.1.32','SN-A012',W16,'VM',VM,'esx-app-02','SW-APP-01'),
+    S('MQ-APP-01','10.20.2.41','SN-M001',R7,'VM',VM,'esx-app-01','SW-APP-01'),
+    S('MQ-APP-02','10.20.2.42','SN-M002',R7,'VM',VM,'esx-app-02','SW-APP-01'),
+    S('SQL-DB-01','10.30.0.51','SN-D001',W19,'Physical','Dell PowerEdge R750','','SW-DB-01'),
+    S('SQL-DB-02','10.30.0.52','SN-D002',W19,'Physical','Dell PowerEdge R750','','SW-DB-01'),
+    S('WEB-DR-01','10.110.0.11','SN-W101',W19,'VM',VM,'esx-dr-01','SW-DR-01'),
+    S('API-DR-01','10.120.0.21','SN-A101',R8,'VM',VM,'esx-dr-01','SW-DR-01'),
+    S('SQL-DR-01','10.130.0.51','SN-D101',W19,'Physical','Dell PowerEdge R650','','SW-DR-01',41),
+    S('PAY-WEB-01','10.10.0.21','SN-P001',W19,'VM',VM,'esx-dmz-01','SW-DMZ-01'),
+    S('PAY-API-01','10.20.0.61','SN-P011',R8,'VM',VM,'esx-app-01','SW-APP-01'),
+    S('PAY-API-02','10.20.0.62','SN-P012',R8,'VM',VM,'esx-app-02','SW-APP-01'),
+    S('PAY-APP-01','10.20.1.71','SN-P021',W16,'VM',VM,'esx-app-02','SW-APP-01'),
+    S('ORA-DB-01','10.30.0.71','SN-P031',O7,'Physical','HPE ProLiant DL380 Gen10','','SW-DB-01'),
+    S('ORA-DR-01','10.130.0.71','SN-P131',O7,'Physical','HPE ProLiant DL380 Gen10','','SW-DR-01'),
+    S('LOS-WEB-01','10.10.0.31','SN-L001',W12,'VM',VM,'esx-dmz-02','SW-DMZ-01'),
+    S('LOS-APP-01','10.20.1.81','SN-L011',W12,'VM',VM,'esx-app-01','SW-APP-01'),
+    S('LOS-DB-01','10.30.0.81','SN-L021',W12,'Physical','Dell PowerEdge R740','','SW-DB-01'),
+    S('BRN-APP-07','10.20.3.7','SN-B001',W12,'VM',VM,'esx-app-02','SW-APP-01',63),
+    S('BRN-DB-07','10.30.0.97','SN-B002',W12,'VM',VM,'esx-app-02','SW-DB-01',63),
+    S('FILE-MGT-01','10.99.0.20','SN-X001',W19,'VM',VM,'esx-app-01','SW-APP-01'),
+    S('UAT-WEB-09','10.10.0.99','SN-X002',W19,'VM',VM,'esx-dmz-01','SW-DMZ-01'),
+    S('TEST-APP-77','10.20.3.77','SN-X003',R8,'VM',VM,'esx-app-01','SW-APP-01',12),
+    mk('Load balancer','F5-LTM-DMZ-01','10.10.0.5','SN-F001','BIG-IP 16.1','F5 BIG-IP i5800','','', 'SW-DMZ-01'),
+    mk('Load balancer','F5-LTM-DR-01','10.110.0.5','SN-F101','BIG-IP 16.1','F5 BIG-IP i2800','','','SW-DR-01'),
+    mk('Firewall','FW-EDGE-01','10.10.0.2','SN-FW01','PAN-OS 10.2','Palo Alto PA-5220','','','SW-DMZ-01'),
+    mk('Switch','SW-DMZ-01','10.99.0.11','SN-S011','NX-OS 10.3','Cisco Nexus 9300'),
+    mk('Switch','SW-APP-01','10.99.0.12','SN-S012','NX-OS 10.3','Cisco Nexus 9300'),
+    mk('Switch','SW-DB-01','10.99.0.13','SN-S013','NX-OS 10.3','Cisco Nexus 9300'),
+    mk('Switch','SW-DR-01','10.99.0.14','SN-S014','NX-OS 10.3','Cisco Nexus 9300'),
+    mk('Hypervisor','esx-dmz-01','10.99.0.31','SN-H001','VMware ESXi 7.0','Dell PowerEdge R750','','','SW-DMZ-01'),
+    mk('Hypervisor','esx-dmz-02','10.99.0.32','SN-H002','VMware ESXi 8.0','Dell PowerEdge R750','','','SW-DMZ-01'),
+    mk('Hypervisor','esx-app-01','10.99.0.33','SN-H003','VMware ESXi 8.0','Dell PowerEdge R760','','','SW-APP-01'),
+    mk('Hypervisor','esx-app-02','10.99.0.34','SN-H004','VMware ESXi 7.0','Dell PowerEdge R750','','','SW-APP-01'),
+    mk('Hypervisor','esx-dr-01','10.99.0.35','SN-H005','VMware ESXi 8.0','Dell PowerEdge R760','','','SW-DR-01')
+  ];
+  const C=(id,tier,name,tech,port,prod,dr)=>({id,tier,name,tech,port,items:{prod,dr:dr||[]}});
+  const F=(from,to,label)=>({from,to,label});
+  const apps=[
+    {id:'web',service:'Customer Services',name:'Customer Web Portal',code:'APP-0001',tier:'Tier 1',crit:'Critical',owner:'Digital Channels',dataClass:'Confidential',rto:'4 h',state:'Attested',attested:dateAgo(67),
+     changes:{wb:{id:'CHG-10482',title:'IIS cumulative patch · 22 Dec'},db:{id:'CHG-10497',title:'AG failover test · 3 Jan'}},
+     comps:[
+      C('cl','client','Customers','Internet and mobile app','',[]),
+      C('ed','edge','Edge load balancing','F5 BIG-IP LTM + firewall','443',['F5-LTM-DMZ-01','FW-EDGE-01'],['F5-LTM-DR-01']),
+      C('wb','web','Website front-end','IIS 10 · ASP.NET','443',['WEB-DMZ-01','WEB-DMZ-02'],['WEB-DR-01']),
+      C('ap','api','Public API','Spring Boot 2.7','8443',['API-APP-01','API-APP-02'],['API-DR-01']),
+      C('sv','app','Core account services','.NET Framework 4.8','8080',['APP-APP-01','APP-APP-02'],[]),
+      C('mq','mw','Message queue','IBM MQ 9.1','1414',['MQ-APP-01','MQ-APP-02'],[]),
+      C('db','db','Customer database','SQL Server 2019 AG','1433',['SQL-DB-01','SQL-DB-02'],['SQL-DR-01'])],
+     flows:[F('cl','ed','HTTPS 443'),F('ed','wb','HTTPS 443'),F('wb','ap','HTTPS 8443'),F('ap','sv','HTTP 8080'),F('sv','mq','AMQP 1414'),F('sv','db','TDS 1433')]},
+    {id:'pay',service:'Payments',name:'Payments Gateway',code:'APP-0002',tier:'Tier 1',crit:'Critical',owner:'Payments Engineering',dataClass:'Restricted (PCI)',rto:'2 h',state:'Mapped',attested:dateAgo(162),
+     changes:{},
+     comps:[
+      C('cl','client','Merchants and cardholders','Internet','',[]),
+      C('ed','edge','Edge load balancing','F5 BIG-IP LTM + firewall','443',['F5-LTM-DMZ-01','FW-EDGE-01'],[]),
+      C('wb','web','Payment front-end','IIS 10','443',['PAY-WEB-01'],[]),
+      C('ap','api','Payments API','Spring Boot 2.7','8443',['PAY-API-01','PAY-API-02'],[]),
+      C('sv','app','Authorisation engine','Java 11 · WebLogic','7001',['PAY-APP-01'],[]),
+      C('db','db','Cards database','Oracle 19c','1521',['ORA-DB-01'],['ORA-DR-01'])],
+     flows:[F('cl','ed','HTTPS 443'),F('ed','wb','HTTPS 443'),F('wb','ap','HTTPS 8443'),F('ap','sv','T3 7001'),F('sv','db','SQLNet 1521')]},
+    {id:'los',service:'Customer Services',name:'Order Management Portal',code:'APP-0003',tier:'Tier 2',crit:'High',owner:'Lending Technology',dataClass:'Confidential',rto:'24 h',state:'Discovered',attested:'',
+     changes:{},
+     comps:[
+      C('cl','client','Loan officers','Intranet and internet','',[]),
+      C('ed','edge','Edge load balancing','F5 BIG-IP LTM','443',['F5-LTM-DMZ-01'],[]),
+      C('wb','web','Order portal front-end','IIS 8.5','443',['LOS-WEB-01'],[]),
+      C('sv','app','Order processing','.NET 4.6','8080',['LOS-APP-01'],[]),
+      C('db','db','Order database','SQL Server 2012','1433',['LOS-DB-01'],[])],
+     flows:[F('cl','ed','HTTPS 443'),F('ed','wb','HTTPS 443'),F('wb','sv','HTTP 8080'),F('sv','db','TDS 1433')]},
+    {id:'brn',service:'Corporate Services',name:'Finance Reporting',code:'APP-0004',tier:'Tier 3',crit:'Low',owner:'Finance IT',dataClass:'Internal',rto:'72 h',state:'Retire candidate',attested:dateAgo(210),
+     changes:{},
+     comps:[
+      C('sv','app','Report service','SSRS 2012','80',['BRN-APP-07'],[]),
+      C('db','db','Reporting database','SQL Server 2012','1433',['BRN-DB-07'],[])],
+     flows:[F('sv','db','TDS 1433')]}
+  ];
+  return {cis,apps,nextId:n,importLog:[{when:'12 Dec 2026 · 06:00',text:'Initial load: 40 CIs from Lansweeper export (40 new)'}]};
+}
+
+/* ---------- state ---------- */
+let state=null;
+/* ---------- storage: Azure DevOps Extension Data Service (collection scope), localStorage when run standalone ---------- */
+const Store={COLL:'it-atlas',DOC:'state',svc:null,timer:null,last:'',blocked:false,
+  init(cb){
+    const local=()=>{ let d=null; try{ d=JSON.parse(localStorage.getItem('it-atlas-state')||'null'); }catch(e){} cb(d); };
+    if(!window.VSS){ local(); return; }
+    document.body.classList.add('hosted');
+    VSS.init({explicitNotifyLoaded:true,usePlatformStyles:false,applyTheme:false});
+    VSS.ready(()=>{
+      VSS.getService(VSS.ServiceIds.ExtensionData).then(svc=>{
+        Store.svc=svc;
+        svc.getDocument(Store.COLL,Store.DOC).then(doc=>{ cb(doc&&doc.state); VSS.notifyLoadSucceeded(); },
+          err=>{ const m=String((err&&(err.message||err.serverError&&err.serverError.message))||''), st=err&&err.status;
+            if(st===404||/DocumentDoesNotExist|does not exist|not found/i.test(m)) cb(null); else { Store.blocked=true; cb(null); setTimeout(()=>toast('Could not read saved data ('+(m||st||'error')+'). Changes will not be saved.'),600); }
+            VSS.notifyLoadSucceeded(); });
+      },err=>{ Store.blocked=true; cb(null); VSS.notifyLoadSucceeded(); });
+    });
+  },
+  touch(){ if(!state||Store.blocked) return; clearTimeout(Store.timer); Store.timer=setTimeout(Store.flush,700); },
+  flush(){
+    if(!state||Store.blocked) return; clearTimeout(Store.timer);
+    const json=JSON.stringify(state); if(json===Store.last) return; Store.last=json;
+    if(Store.svc){
+      Store.svc.setDocument(Store.COLL,{id:Store.DOC,state:JSON.parse(json),__etag:-1}).then(()=>Store.status('Saved'),err=>{ Store.last=''; Store.status('Save failed'); toast('Could not save: '+((err&&err.message)||'unknown error')); });
+    } else { try{ localStorage.setItem('it-atlas-state',json); Store.status('Saved'); }catch(e){ Store.status('Save failed'); } }
+  },
+  status(t){ const el=$('#savestat'); if(el) el.textContent=t; }
+};
+window.addEventListener('beforeunload',()=>Store.flush());
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) Store.flush(); });
+
+const ui={appGroup:false,scope:'portfolio',app:'web',env:'prod',overlay:'health',detail:'comp',infra:false,exp:new Set(),sel:null,hover:null,pos:{},view:{x:0,y:0,k:1},hintOff:false,sqlOpen:false,pendingPan:null,inv:{q:'',type:'',h:'',unm:false},imp:{csv:'',res:null},bulk:null,stype:{},appq:'',edit:false,pal:{q:'',k:'all'},armed:null,invF:new Set(),invSort:{k:'name',d:1},appF:new Set(),appSort:{k:'name',d:1},appGroup:false,shut:new Set()};
+const ci=name=>state.cis.find(c=>c.name===name);
+const curApp=()=>state.apps.find(a=>a.id===ui.app)||state.apps[0];
+const attDays=a=>a.attested?daysAgo(a.attested):null;
+const attOver=a=>{const d=attDays(a);return d===null||d>90;};
+function mappedTo(name){
+  const r=[];
+  state.apps.forEach(a=>a.comps.forEach(c=>['prod','dr'].forEach(e=>{ if(c.items[e].includes(name)) r.push({app:a,comp:c,env:e}); })));
+  return r;
+}
+function appCIs(a){ const s=new Set(); a.comps.forEach(c=>['prod','dr'].forEach(e=>c.items[e].forEach(n=>s.add(n)))); return [...s]; }
+function appStats(a){
+  const names=appCIs(a); let eol=0,seen=0,soon=0;
+  names.forEach(n=>{const h=health(ci(n)); if(h==='eol')eol++; else if(h==='seen')seen++; else if(h==='soon')soon++;});
+  const real=a.comps.filter(c=>c.tier!=='client');
+  return {n:names.length,eol,seen,soon,dr:real.filter(c=>c.items.dr.length).length,total:real.length};
+}
+const pill=(cls,t)=>`<span class="pill ${cls}">${esc(t)}</span>`;
+const critPill=c=>pill(c==='Critical'?'crit':c==='High'?'warn':'mute',c);
+const statePill=s=>pill(s==='Attested'?'ok':s==='Mapped'?'info':s==='Discovered'?'warn':'mute',s);
+function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,3200); }
+
+/* ---------- branding (configurable in Settings) ---------- */
+const DEF_BRAND={name:'IT ATLAS',logo:''};
+const brand=()=>Object.assign({},DEF_BRAND,(state&&state.settings)||{});
+function brandInner(b){ return (b.logo?'<span class="blogo"><img src="'+b.logo+'" alt=""></span>':'<span class="mark" aria-hidden="true"></span>')+'<b>'+esc(b.name)+'</b>'; }
+function applyBrand(){ const b=brand(); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
+function viewSettings(){
+  const b=brand();
+  return '<div class="ptitle"><h1>Settings</h1></div><p class="lead">Name and logo shown in the navigation, the browser tab title and the breadcrumbs.</p>'+
+  '<div class="setcard"><h2>Application branding</h2>'+
+  '<div class="setrow"><label for="set-name">Application name</label><div><input class="inp" id="set-name" maxlength="40" value="'+esc(b.name)+'" aria-label="Application name"><div class="muted hlp">Up to 40 characters. Changes apply immediately.</div></div></div>'+
+  '<div class="setrow"><label>Logo</label><div><div class="gap"><label class="btn" for="set-logo">Upload logo</label><input type="file" id="set-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>'+(b.logo?'<button class="btn" data-act="logo-clear">Remove logo</button>':'')+'</div><div class="muted hlp">PNG, JPG, SVG or WebP. It is scaled down to fit the navigation and shown directly in the navigation at 30 px high with no frame.</div></div></div>'+
+  '<div class="setrow"><label>Preview</label><div><div class="brandprev"><div class="brand" id="brand-prev">'+brandInner(b)+'</div></div></div></div>'+
+  '<div class="bar" style="margin:14px 0 0"><button class="btn" data-act="brand-reset">Reset to default</button></div></div>'+
+  '<div class="setcard" style="margin-top:18px"><h2>Data</h2><p class="muted" style="margin:0 0 12px">Everything is stored in this Azure DevOps collection (Extension Data Service) and shared with everyone who can open IT ATLAS. <span id="savestat" class="stbar"></span></p>'+
+  '<div class="gap"><button class="btn" data-act="data-export">Download backup (JSON)</button><label class="btn" for="restore-file">Restore from backup</label><input type="file" id="restore-file" accept=".json,application/json" hidden>'+(state.demo?'<button class="btn" data-act="demo-clear">Clear sample data</button>':'')+'</div></div>';
+}
+function setLogo(file){
+  if(!file) return;
+  if(!/^image\//.test(file.type)) return toast('Choose an image file.');
+  if(file.size>2*1024*1024) return toast('That image is over 2 MB. Choose a smaller one.');
+  const fr=new FileReader();
+  fr.onload=()=>{ const img=new Image(); img.onload=()=>{
+      const H=64, k=Math.min(1,H/img.height), c=document.createElement('canvas'); c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      state.settings=Object.assign(brand(),{logo:c.toDataURL('image/png')}); applyBrand(); render(); toast('Logo updated.'); };
+    img.onerror=()=>toast('Could not read that image.'); img.src=String(fr.result); };
+  fr.readAsDataURL(file);
+}
+
+/* ---------- routing and shell ---------- */
+const ROUTES=['map','applications','inventory','import','mapping','settings'];
+const route=()=>{const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map';};
+function rail(){
+  const r=route(); setTimeout(applyBrand,0);
+  const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
+  $('#rail').innerHTML=
+    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
+    `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">Clear sample data</button></div>':'');
+}
+const RLAB={inventory:['Explore','CI inventory'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
+const crumbHTML=r=>'<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
+function render(){
+  applyBrand(); rail(); closeDrawer(); buildDatalists();
+  const r=route(), m=$('#main');
+  m.className=r==='map'?'mapmode':'ado';
+  const noApps=!state.apps.length&&(r==='map'||r==='mapping');
+  if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
+  m.innerHTML=(r==='map'||r==='applications'?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,mapping:viewMapping,settings:viewSettings})[r]();
+  if(r==='map') afterMap();
+  if(r==='inventory') renderInvTable();
+  if(r==='applications') renderAppList();
+  if(r==='import') renderImpOut();
+  if(r==='mapping') renderPal();
+  if(r!=='map') m.scrollTop=0;
+  Store.touch();
+}
+
+/* ---------- icons ---------- */
+const IC={
+  user:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4.4 3.6-7 8-7s8 2.6 8 7',
+  edge:'M3 12h5l4-6h9M8 12l4 6h9M18 3l3 3-3 3M18 15l3 3-3 3',
+  web:'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z',
+  api:'M8 4c-2 0-3 1-3 3v2c0 1.5-1 3-2 3 1 0 2 1.5 2 3v2c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2c0 1.5 1 3 2 3-1 0-2 1.5-2 3v2c0 2-1 3-3 3',
+  app:'M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3zM12 12l8-4.5M12 12v9M12 12L4 7.5',
+  mw:'M4 6h12M4 12h16M4 18h12M17 3l3 3-3 3',
+  db:'M5 6c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3zM5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3',
+  server:'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01',
+  switch:'M3 7h18v10H3zM7 12h.01M11 12h.01M15 12h.01M19 12h.01',
+  firewall:'M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4',
+  hyper:'M12 3l9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
+  gear:'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+  grid:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  chev:'M6 9l6 6 6-6',
+  arrow:'M5 12h14M13 6l6 6-6 6',
+  graph:'M6 8a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM18 14a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM6 21a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM8 7l8 4M8 17l8-4',
+  upload:'M12 16V4M7 9l5-5 5 5M4 20h16',
+  link:'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  board:'M4 4h5v16H4zM10.5 4h5v10h-5zM17 4h3v6h-3z',
+  gate:'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3zM9 12l2 2 4-4'
+};
+const ico=(k,sz=18)=>'<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+IC[k]+'"/></svg>';
+const TIER_ICON={client:'user',edge:'edge',web:'web',api:'api',app:'app',mw:'mw',db:'db'};
+const TYPE_ICON={'Server':'server','Load balancer':'edge','Firewall':'firewall','Switch':'switch','Hypervisor':'hyper'};
+const rowIcon=(x,tier)=>!x?'server':(x.type==='Server'?(tier==='db'?'db':tier==='mw'?'mw':'server'):(TYPE_ICON[x.type]||'server'));
+
+function hbarHTML(ids){
+  const c={ok:0,soon:0,seen:0,eol:0}; ids.forEach(n=>{const h=health(ci(n)); if(c[h]!==undefined)c[h]++;});
+  const t=Math.max(1,ids.length);
+  return '<div class="hbar">'+['ok','soon','seen','eol'].map(k=>c[k]?'<i class="s-'+k+'" style="width:'+(c[k]/t*100)+'%"></i>':'').join('')+'</div>';
+}
+
+/* ---------- search with type (used on the map, inventory and mapping) ---------- */
+const STYPES=[['all','All types'],['app','Applications'],['tier','Tiers'],['Server','Servers'],['Network','Network devices'],['Hypervisor','Hypervisors']];
+const CSTYPES=[['ci','All CIs'],['Server','Servers'],['Network','Network devices'],['Hypervisor','Hypervisors']];
+const PH={all:'Search applications, tiers or CIs',app:'Application name',tier:'Tier name',Server:'Server name, IP, serial or OS',Network:'Switch, F5 or firewall name',Hypervisor:'Hypervisor host name',ci:'CI name, IP or serial'};
+const ckind=c=>c.type==='Server'?'Server':c.type==='Hypervisor'?'Hypervisor':'Network';
+function searchHTML(id,types,val){
+  const cur=ui.stype[id]||types[0][0];
+  return '<div class="sbox"><select data-stype="'+id+'" aria-label="Search type">'+types.map(t=>'<option value="'+t[0]+'"'+(t[0]===cur?' selected':'')+'>'+t[1]+'</option>').join('')+'</select><input id="'+id+'" type="search" list="dl-'+cur+'" placeholder="'+esc(PH[cur])+'" value="'+esc(val||'')+'" aria-label="Search"></div>';
+}
+function buildDatalists(){
+  const el=$('#dls'); if(!el) return;
+  const opts=a=>[...new Set(a)].map(n=>'<option value="'+esc(n)+'"></option>').join('');
+  const apps=state.apps.map(a=>a.name), tiers=state.apps.flatMap(a=>a.comps.filter(c=>c.tier!=='client').map(c=>c.name)), by=k=>state.cis.filter(c=>ckind(c)===k).map(c=>c.name), all=state.cis.map(c=>c.name);
+  el.innerHTML=[['all',[...apps,...tiers,...all]],['app',apps],['tier',tiers],['Server',by('Server')],['Network',by('Network')],['Hypervisor',by('Hypervisor')],['ci',all]].map(([k,l])=>'<datalist id="dl-'+k+'">'+opts(l)+'</datalist>').join('');
+}
+
+/* ---------- applications ---------- */
+function appMatch(a,q,ty){
+  if(!q) return {ok:true,hits:[]};
+  const has=t=>t.toLowerCase().includes(q), tiers=a.comps.filter(c=>c.tier!=='client'), cis=appCIs(a).map(ci).filter(Boolean);
+  const appHit=has(a.name+' '+a.code+' '+a.owner+' '+a.service);
+  const th=tiers.filter(c=>has(c.name+' '+c.tech)).map(c=>c.name);
+  const ch=cis.filter(c=>(ty==='all'||ckind(c)===ty)&&has([c.name,c.ip,c.serial,c.os,c.model].join(' '))).map(c=>c.name);
+  if(ty==='app') return {ok:appHit,hits:[]};
+  if(ty==='tier') return {ok:th.length>0,hits:th};
+  if(ty==='all') return {ok:appHit||th.length>0||ch.length>0,hits:[...th,...ch]};
+  return {ok:ch.length>0,hits:ch};
+}
+const cmp=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b));
+const hrs=t=>parseFloat(t)||0;
+const APPF=[['crit','Critical',a=>a.crit==='Critical'],['high','High',a=>a.crit==='High'],['eol','Has EOL',a=>appStats(a).eol>0],['eos','EOS ≤ 90d',a=>appStats(a).soon>0],['seen','Not seen',a=>appStats(a).seen>0],['nodr','Missing DR',a=>{const s=appStats(a);return s.dr<s.total;}]];
+const APPK={name:a=>a.name,service:a=>a.service,crit:a=>CRO[a.crit]??9,owner:a=>a.owner,rto:a=>hrs(a.rto),data:a=>a.dataClass,cis:a=>appStats(a).n,eol:a=>appStats(a).eol,eos:a=>appStats(a).soon,seen:a=>appStats(a).seen,dr:a=>{const s=appStats(a);return s.total?s.dr/s.total:1;},health:a=>{const s=appStats(a);return s.eol+s.seen+s.soon;}};
+const CRO={Critical:0,High:1,Medium:2,Low:3};
+function appCols(){ return [['Application','name'],...(ui.appGroup?[]:[['Business service','service']]),['Criticality','crit'],['Owner','owner'],['RTO','rto'],['Data class','data'],['CIs','cis','r'],['EOL','eol','r'],['EOS ≤ 90d','eos','r'],['Not seen','seen','r'],['With DR','dr'],['CI health','health']]; }
+const SORTI='<svg class="sa" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8M2.5 6.5L6 10l3.5-3.5"/></svg>';
+function appHead(){ return '<tr>'+appCols().map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.appSort.k===k?' on '+(ui.appSort.d>0?'asc':'desc'):'')+'" data-act="app-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+l+'"><span>'+l+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
+function appChips(){
+  const on=ui.appF; 
+  return '<span class="fl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters</span>'+
+  APPF.map(([id,l,f])=>'<button class="fchip'+(on.has(id)?' on':'')+'" data-act="app-chip" data-v="'+id+'" aria-pressed="'+on.has(id)+'">'+l+'<i>'+state.apps.filter(f).length+'</i></button>').join('')+
+  (on.size?'<button class="clr" data-act="app-clear">Clear filters</button>':'');
+}
+function viewApplications(){
+  return '<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
+  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><button class="cbtn" data-act="open-portfolio">'+ico('graph',16)+'Service map</button></div>'+
+  '<div class="fbar">'+searchHTML('app-q',STYPES,ui.appq)+'<span class="sp"></span><span class="muted" id="app-count"></span></div>'+
+  '<div class="fchips" id="app-chips">'+appChips()+'</div>'+
+  '<div class="alist-wrap"><table class="alist compact"><thead id="app-head">'+appHead()+'</thead><tbody id="app-body"></tbody></table></div>';
+}
+function refreshApps(){ const h=$('#app-head'); if(h){ h.innerHTML=appHead(); $('#app-chips').innerHTML=appChips(); renderAppList(); } }
+function renderAppList(){
+  const body=$('#app-body'); if(!body) return;
+  const q=ui.appq.trim().toLowerCase(), ty=ui.stype['app-q']||'all', nc=appCols().length;
+  let found=state.apps.filter(a=>[...ui.appF].every(id=>APPF.find(f=>f[0]===id)[2](a))).map(a=>({a,m:appMatch(a,q,ty)})).filter(x=>x.m.ok);
+  const sk=APPK[ui.appSort.k]||APPK.name; found.sort((x,y)=>ui.appSort.d*cmp(sk(x.a),sk(y.a))||x.a.name.localeCompare(y.a.name));
+  $('#app-count').textContent=found.length+' of '+state.apps.length+' applications';
+  const cnt=(n,cls)=>n?'<b class="'+cls+'">'+n+'</b>':'<span class="dash">–</span>';
+  const row=({a,m})=>{
+    const s=appStats(a), need=s.eol+s.seen+s.soon, drc=s.dr===s.total?'okc':s.dr===0?'bad':'mid';
+    const soonDates=appCIs(a).map(ci).filter(c=>c&&health(c)==='soon').map(c=>lifecycle(c.os).date).sort();
+    return '<tr class="arow" data-act="open-app" data-app="'+a.id+'" tabindex="0"><td><b class="an">'+esc(a.name)+'</b>'+(m.hits.length?'<small class="hits">Matches: '+esc(m.hits.slice(0,3).join(', '))+(m.hits.length>3?' +'+(m.hits.length-3):'')+'</small>':'')+'</td>'+
+    (ui.appGroup?'':'<td>'+esc(a.service)+'</td>')+
+    '<td>'+critPill(a.crit)+'</td><td>'+esc(a.owner)+'</td><td>'+esc(a.rto)+'</td><td>'+esc(a.dataClass)+'</td><td class="r">'+s.n+'</td>'+
+    '<td class="r">'+cnt(s.eol,'bad')+'</td><td class="r">'+(s.soon?'<b class="mid">'+s.soon+'</b><small class="inl">'+soonDates[0]+'</small>':'<span class="dash">–</span>')+'</td><td class="r">'+cnt(s.seen,'mid')+'</td>'+
+    '<td><span class="hcell '+drc+'">'+s.dr+' of '+s.total+'</span></td>'+
+    '<td><div class="hcell">'+hbarHTML(appCIs(a))+'<span class="'+(s.eol?'bad':need?'mid':'okc')+'">'+(need?need+' to fix':'Healthy')+'</span></div></td></tr>';
+  };
+  if(!found.length){ body.innerHTML='<tr><td colspan="'+nc+'" class="empty">No applications match the current filters.</td></tr>'; return; }
+  if(!ui.appGroup){ body.innerHTML=found.map(row).join(''); return; }
+  const svcs=[...new Set(found.map(x=>x.a.service))];
+  body.innerHTML=svcs.map(sv=>{ const list=found.filter(x=>x.a.service===sv), shut=ui.shut.has(sv);
+    return '<tr class="grow'+(shut?' shut':'')+'" data-act="tgl-svc" data-v="'+esc(sv)+'"><td colspan="'+nc+'">'+ico('chev',16)+esc(sv)+'<span>'+list.length+'</span></td></tr>'+(shut?'':list.map(row).join('')); }).join('');
+}
+
+/* ---------- service map: scenes ---------- */
+const NW=292;
+let scene=null, drag=null, rafPaint=0;
+const posKey=id=>ui.scope+'|'+(ui.scope==='portfolio'?'':ui.env)+'|'+id;
+const applyPos=list=>list.forEach(n=>{const o=ui.pos[posKey(n.id)]; if(o){n.x=o.x;n.y=o.y;}});
+const nodeLabel=n=>n.kind==='comp'?n.comp.name:n.kind==='app'?n.app.name:n.name;
+const nodeSel=n=>(n.kind==='infra'||n.kind==='plat')?'ci:'+n.name:n.id;
+
+function laneOf(c,env){
+  if(c.tier==='client') return 'External';
+  const first=ci(c.items[env][0]);
+  if(first){ const z=zoneOf(first.ip); if(z==='DMZ'||z==='App'||z==='DB') return z; }
+  return DEFLANE[c.tier];
+}
+const ZNAME={DMZ:'DMZ',App:'Application zone',DB:'Database zone'};
+function finishScene(nodes,edges,zones){
+  const xs=[],ys=[],xe=[],ye=[];
+  nodes.forEach(n=>{xs.push(n.x);ys.push(n.y);xe.push(n.x+n.w);ye.push(n.y+n.h);});
+  zones.forEach(z=>{xs.push(z.x);ys.push(z.y-16);xe.push(z.x+z.w);ye.push(z.y+z.h);});
+  const x=Math.min(...xs),y=Math.min(...ys);
+  return {nodes,edges,zones,bounds:{x,y,w:Math.max(...xe)-x,h:Math.max(...ye)-y}};
+}
+function sceneApp(){
+  const app=curApp(), env=ui.env, nodes=[], edges=[], zones=[], by={};
+  const ZC=['DMZ','App','DB'];
+  app.comps.forEach(c=>{
+    const key=app.id+':'+c.id, ex=c.tier!=='client'&&ui.exp.has(key), items=c.items[env], z=laneOf(c,env);
+    const n={id:'c:'+c.id,kind:'comp',comp:c,app,key,zc:z==='External'?'DMZ':z,w:c.tier==='client'?250:NW,h:c.tier==='client'?86:118+(ex?items.length*36+14:0),ex,cis:items.slice(),zone:z};
+    nodes.push(n); by[c.id]=n;
+  });
+  const used=ZC.filter(z=>nodes.some(n=>n.zc===z)), COLW=NW+120, colX=used.map((z,i)=>90+i*COLW);
+  nodes.forEach(n=>{ n.col=used.indexOf(n.zc); n.x=colX[n.col]+(NW-n.w)/2; });
+  const GY=66;
+  used.forEach((z,ix)=>{
+    const list=nodes.filter(n=>n.col===ix).sort((a,b)=>TIERS.indexOf(a.comp.tier)-TIERS.indexOf(b.comp.tier));
+    let bottom=null;
+    list.forEach(n=>{
+      const ps=app.flows.filter(f=>f.to===n.comp.id&&by[f.from]&&by[f.from].col!==n.col&&by[f.from].cy!==undefined);
+      const want=ps.length?ps.reduce((s,f)=>s+by[f.from].cy,0)/ps.length-n.h/2:null;
+      const top=bottom===null?(want===null?0:want):Math.max(bottom+GY,want===null?-1e9:want);
+      n.cy=top+n.h/2; bottom=top+n.h;
+    });
+  });
+  const minTop=Math.min(...nodes.map(n=>n.cy-n.h/2));
+  nodes.forEach(n=>{ n.y=n.cy-n.h/2-minTop+120; });
+  applyPos(nodes);
+  app.flows.forEach(f=>{ if(by[f.from]&&by[f.to]) edges.push({from:'c:'+f.from,to:'c:'+f.to,label:f.label,kind:'flow'}); });
+  if(ui.infra){
+    const inf=new Map();
+    nodes.forEach(n=>n.cis.forEach(nm=>{ const q=ci(nm); if(!q) return; [q.host,q.switch].forEach(h=>{ if(!h) return; if(!inf.has(h)) inf.set(h,[]); if(!inf.get(h).includes(n)) inf.get(h).push(n); }); }));
+    const baseY=Math.max(...nodes.map(n=>n.y+n.h))+120, inodes=[], cnt={};
+    [...inf.entries()].forEach(([name,users])=>{
+      const cx=users[0].col, k=cnt[cx]=(cnt[cx]||0)+1, q=ci(name);
+      inodes.push({id:'i:'+name,kind:'infra',name,ci:q,x:colX[cx],y:baseY+(k-1)*98,w:NW,h:78,cis:[name]});
+      users.forEach(u=>edges.push({from:u.id,to:'i:'+name,kind:'host'}));
+    });
+    applyPos(inodes); nodes.push(...inodes);
+  }
+  const zs={}; nodes.forEach(n=>{ const z=n.kind==='infra'?'Infra':n.zone; if(!z||z==='External') return; (zs[z]=zs[z]||[]).push(n); });
+  Object.entries(zs).forEach(([z,list])=>{
+    const l=Math.min(...list.map(n=>n.x))-30,t=Math.min(...list.map(n=>n.y))-54,r=Math.max(...list.map(n=>n.x+n.w))+30,b=Math.max(...list.map(n=>n.y+n.h))+30;
+    zones.push({id:z,cls:z,label:z==='Infra'?'Shared platform':(env==='dr'?'DR · ':'')+ZNAME[z],sub:z==='Infra'?'hypervisors and switches':LCIDR[env][z],x:l,y:t,w:r-l,h:b-t});
+  });
+  return finishScene(nodes,edges,zones);
+}
+function scenePortfolio(){
+  const nodes=[],edges=[],zones=[];
+  const services=[...new Set(state.apps.map(a=>a.service))];
+  const AW=320,AH=100,G=22; let y=100,maxR=0;
+  services.forEach(sv=>{
+    const apps=state.apps.filter(a=>a.service===sv), x0=90;
+    apps.forEach((a,i)=>nodes.push({id:'a:'+a.id,kind:'app',app:a,x:x0+30+i*(AW+G),y:y+56,w:AW,h:AH,cis:appCIs(a)}));
+    const w=60+apps.length*AW+(apps.length-1)*G, h=AH+56+26;
+    zones.push({id:'s:'+sv,cls:'Svc',label:sv,sub:apps.length+(apps.length===1?' application':' applications'),x:x0,y,w,h});
+    maxR=Math.max(maxR,x0+w); y+=h+54;
+  });
+  const use={};
+  state.apps.forEach(a=>appCIs(a).forEach(n=>{ const c=ci(n); if(!c) return; [(c.type!=='Server'&&c.type!=='Switch')?c.name:null,c.host].forEach(nm=>{ if(!nm) return; (use[nm]=use[nm]||new Set()).add(a.id); }); }));
+  const shared=Object.entries(use).filter(([,s])=>s.size>=2).sort((a,b)=>b[1].size-a[1].size||a[0].localeCompare(b[0]));
+  const PH=96,PG=22, total=shared.length*(PH+PG)-PG, top=100+Math.max(0,((y-154)-total)/2);
+  const px=maxR+150;
+  shared.forEach(([name,set],i)=>{
+    nodes.push({id:'p:'+name,kind:'plat',name,ci:ci(name),uses:[...set],x:px,y:top+i*(PH+PG),w:268,h:PH,cis:[name]});
+    set.forEach(aid=>edges.push({from:'a:'+aid,to:'p:'+name,kind:'dep'}));
+  });
+  applyPos(nodes);
+  if(shared.length){ const pl=nodes.filter(n=>n.kind==='plat'); const l=Math.min(...pl.map(n=>n.x))-30,t=Math.min(...pl.map(n=>n.y))-56,r=Math.max(...pl.map(n=>n.x+n.w))+30,b=Math.max(...pl.map(n=>n.y+n.h))+30; zones.push({id:'plat',cls:'Plat',label:'Shared platform',sub:'used by 2 or more applications',x:l,y:t,w:r-l,h:b-t}); }
+  return finishScene(nodes,edges,zones);
+}
+
+/* ---------- service map: node markup ---------- */
+function badgeFor(n){
+  const c=n.comp, app=n.app, items=n.cis;
+  if(ui.overlay==='owner') return pill('info',TEAM[c.tier]);
+  if(ui.overlay==='change'){ const ch=app.changes[c.id]; return ch?pill('warn',ch.id):pill('mute','No open change'); }
+  if(!items.length) return pill('warn',ui.env==='dr'?'No DR mapping':'Nothing mapped');
+  const cnt={eol:0,seen:0,soon:0}; items.forEach(x=>{const h=health(ci(x)); if(cnt[h]!==undefined)cnt[h]++;});
+  if(cnt.eol) return pill('crit',cnt.eol+' end of life');
+  if(cnt.seen) return pill('warn',cnt.seen+' not seen');
+  if(cnt.soon) return pill('warn',cnt.soon+' EOL soon');
+  return pill('ok','Healthy');
+}
+function compHTML(n){
+  const c=n.comp, st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px';
+  const base='data-id="'+n.id+'" data-sel="'+n.id+'" tabindex="0" role="button" aria-label="'+esc(c.name)+'"';
+  if(c.tier==='client') return '<div class="node n-client tier-client" '+base+' style="'+st+'"><div class="nh"><span class="ico">'+ico('user',20)+'</span><span><div class="nt">'+esc(c.name)+'</div><div class="ns">'+esc(c.tech)+'</div></span></div></div>';
+  const dots=n.cis.map(nm=>'<i class="dot '+health(ci(nm))+'" title="'+esc(nm)+'"></i>').join('');
+  const rows=n.ex?'<div class="rows">'+n.cis.map(nm=>{const x=ci(nm); return '<div class="crow'+(ui.sel==='ci:'+nm?' selrow':'')+'" data-ci="'+esc(nm)+'"'+'><span class="ci-i">'+ico(rowIcon(x,c.tier),15)+'</span><span class="cn">'+esc(nm)+'</span><span class="cip">'+esc(x?x.ip:'')+'</span><i class="dot '+health(x)+'"></i></div>';}).join('')+'</div>':'';
+  return '<div class="node tier-'+c.tier+'" '+base+' style="'+st+'"><div class="nh"><span class="ico">'+ico(TIER_ICON[c.tier],20)+'</span><span><div class="nt">'+esc(c.name)+'</div><div class="ns">'+esc(c.tech)+'</div></span>'+
+    (n.cis.length?'<button class="chev" data-toggle="'+esc(n.key)+'" aria-expanded="'+n.ex+'" aria-label="'+(n.ex?'Hide':'Show')+' servers">'+ico('chev',16)+'</button>':'')+'</div>'+
+    '<div class="nb"><span class="dots">'+dots+'</span><span class="cnt">'+(n.cis.length?n.cis.length+' '+(c.tier==='edge'?(n.cis.length===1?'device':'devices'):(n.cis.length===1?'server':'servers')):'')+'</span>'+badgeFor(n)+'</div>'+rows+'</div>';
+}
+function appNodeHTML(n){
+  const a=n.app, s=appStats(a), st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px', bad=s.eol+s.seen+s.soon;
+  return '<div class="node n-app" data-id="'+n.id+'" data-sel="'+n.id+'" title="'+esc(a.name)+'" tabindex="0" role="button" aria-label="'+esc(a.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico('grid',20)+'</span><span><div class="nt">'+esc(a.name)+'</div><div class="ns">'+esc(a.owner)+'</div></span>'+
+    '<button class="chev" data-open="'+a.id+'" title="Open architecture" aria-label="Open architecture of '+esc(a.name)+'">'+ico('arrow',16)+'</button></div>'+
+    '<div class="nb">'+critPill(a.crit)+'<span class="cnt">'+a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs</span>'+pill(bad?(s.eol?'crit':'warn'):'ok',bad?bad+' to fix':'Healthy')+'</div></div>';
+}
+function platHTML(n){
+  const x=n.ci, h=health(x), st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px';
+  const sub=n.kind==='plat'?(n.uses.length+' applications · '+(x?x.type:'')):((x?(x.type==='Switch'?'Switch · ':'Hypervisor · ')+(x.os||x.model):'Not in CMDB'));
+  return '<div class="node n-plat" data-id="'+n.id+'" data-sel="ci:'+esc(n.name)+'" tabindex="0" role="button" aria-label="'+esc(n.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico(x?(TYPE_ICON[x.type]||'server'):'server',17)+'</span><span><div class="nt">'+esc(n.name)+'</div><div class="ns">'+esc(sub)+'</div></span></div><div class="nb"><span class="pill '+HPILL[h]+'">'+HLABEL[h]+'</span></div></div>';
+}
+const nodeHTML=n=>n.kind==='comp'?compHTML(n):n.kind==='app'?appNodeHTML(n):platHTML(n);
+const zoneHTML=z=>'<div class="zone z-'+z.cls+'" style="left:'+z.x+'px;top:'+z.y+'px;width:'+z.w+'px;height:'+z.h+'px"><span class="zl">'+esc(z.label)+(z.sub?'<small>'+esc(z.sub)+'</small>':'')+'</span></div>';
+
+/* ---------- service map: paint, edges, highlight ---------- */
+function paint(skipInsp){
+  scene=ui.scope==='portfolio'?scenePortfolio():sceneApp();
+  const w=$('#world'); if(!w) return;
+  const b=scene.bounds;
+  w.innerHTML=scene.zones.map(zoneHTML).join('')+'<svg id="edges" class="layer" width="'+(b.x+b.w+300)+'" height="'+(b.y+b.h+300)+'"></svg><div id="elabels"></div>'+scene.nodes.map(nodeHTML).join('');
+  paintEdges(); applyHL(); if(!skipInsp) renderInspector();
+}
+function paintEdges(){
+  const svg=$('#edges'), lab=$('#elabels'); if(!svg) return;
+  const nm=Object.fromEntries(scene.nodes.map(n=>[n.id,n]));
+  const outs={},ins={}; scene.edges.forEach((e,i)=>{ if(e.kind==='host') return; (outs[e.from]=outs[e.from]||[]).push(i); (ins[e.to]=ins[e.to]||[]).push(i); });
+  let p='<defs><marker id="m-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><marker id="m-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><marker id="m-u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>', l='';
+  scene.edges.forEach((e,i)=>{
+    const a=nm[e.from], b=nm[e.to]; if(!a||!b) return; let d,mx,my;
+    if(e.kind!=='host'&&b.x>a.x+a.w+14){
+      const oi=outs[e.from].indexOf(i),on=outs[e.from].length,ii=ins[e.to].indexOf(i),inn=ins[e.to].length;
+      const x1=a.x+a.w,y1=a.y+a.h/2+(oi-(on-1)/2)*10,x2=b.x,y2=b.y+b.h/2+(ii-(inn-1)/2)*10,dx=Math.max(44,(x2-x1)*.5);
+      d='M'+x1+','+y1+' C'+(x1+dx)+','+y1+' '+(x2-dx)+','+y2+' '+x2+','+y2; mx=(x1+x2)/2; my=(y1+y2)/2;
+    } else {
+      const down=b.y>=a.y;
+      const x1=a.x+a.w/2,y1=down?a.y+a.h:a.y,x2=b.x+b.w/2,y2=down?b.y:b.y+b.h,dy=Math.max(44,Math.abs(y2-y1)*.5)*(down?1:-1);
+      d='M'+x1+','+y1+' C'+x1+','+(y1+dy)+' '+x2+','+(y2-dy)+' '+x2+','+y2; mx=(x1+x2)/2; my=(y1+y2)/2;
+    }
+    p+='<path class="edge '+e.kind+'" data-e="'+i+'" d="'+d+'" marker-end="url(#m-n)"/>';
+    if(e.label) l+='<span class="elabel" data-e="'+i+'"'+' style="left:'+mx+'px;top:'+my+'px">'+esc(e.label)+'</span>';
+  });
+  svg.innerHTML=p; lab.innerHTML=l;
+}
+function closure(starts,dir){
+  const out=new Set(), q=[...starts];
+  while(q.length){ const x=q.shift(); scene.edges.forEach(e=>{ const a=dir==='down'?e.from:e.to, b=dir==='down'?e.to:e.from; if(a===x&&!out.has(b)&&!starts.includes(b)){out.add(b);q.push(b);} }); }
+  return out;
+}
+function focusSets(selOnly){
+  const f=selOnly?ui.sel:(ui.sel||ui.hover); if(!f||!scene) return null;
+  let ids=[f];
+  if(f.startsWith('ci:')){ const nmx=f.slice(3); ids=scene.nodes.filter(n=>(n.kind==='infra'||n.kind==='plat')?n.name===nmx:(n.cis&&n.cis.includes(nmx))).map(n=>n.id); }
+  if(!ids.length||!scene.nodes.some(n=>n.id===ids[0])) return null;
+  return {self:new Set(ids),up:closure(ids,'up'),down:closure(ids,'down')};
+}
+function applyHL(){
+  const fs=focusSets(false);
+  $$('#world .node').forEach(el=>{
+    el.classList.remove('self','up','down','dim'); if(!fs) return;
+    const id=el.dataset.id;
+    el.classList.add(fs.self.has(id)?'self':fs.up.has(id)?'up':fs.down.has(id)?'down':'dim');
+  });
+  const dnS=fs?new Set([...fs.self,...fs.down]):null, upS=fs?new Set([...fs.self,...fs.up]):null;
+  $$('#edges path.edge').forEach(p=>{
+    const e=scene.edges[+p.dataset.e]; p.classList.remove('up','down','dim'); let m='m-n';
+    if(fs){ if(dnS.has(e.from)&&dnS.has(e.to)){p.classList.add('down');m='m-d';} else if(upS.has(e.from)&&upS.has(e.to)){p.classList.add('up');m='m-u';} else p.classList.add('dim'); }
+    p.setAttribute('marker-end','url(#'+m+')');
+  });
+  $$('#elabels .elabel').forEach(l=>{ const e=scene.edges[+l.dataset.e]; const on=!fs||(dnS.has(e.from)&&dnS.has(e.to))||(upS.has(e.from)&&upS.has(e.to)); l.classList.toggle('dim',!on); });
+}
+
+/* ---------- service map: view transform ---------- */
+function applyView(smooth){ const w=$('#world'); if(!w) return; w.classList.toggle('smooth',!!smooth); w.style.transform='translate('+ui.view.x+'px,'+ui.view.y+'px) scale('+ui.view.k+')'; }
+function fitView(smooth,all){
+  const c=$('#mc'); if(!c||!scene) return; const r=c.getBoundingClientRect(), b=scene.bounds, pad=48;
+  let k=Math.min(1.05,Math.min((r.width-pad*2)/b.w,(r.height-pad*2)/b.h)), x;
+  if(all) k=Math.max(.3,k); else k=Math.max(ui.scope==='portfolio'?.55:.7,k);
+  x=b.w*k+pad*2<=r.width?(r.width-b.w*k)/2-b.x*k:pad-b.x*k;
+  const y=b.h*k+pad*2<=r.height?(r.height-b.h*k)/2-b.y*k:pad-b.y*k;
+  ui.view={k,x,y}; applyView(smooth);
+}
+function zoomAt(px,py,k,smooth){ k=Math.max(.25,Math.min(2,k)); ui.view.x=px-(px-ui.view.x)*(k/ui.view.k); ui.view.y=py-(py-ui.view.y)*(k/ui.view.k); ui.view.k=k; applyView(smooth); }
+function panTo(sel){
+  const c=$('#mc'); if(!c||!sel||!scene) return;
+  const n=scene.nodes.find(n=>n.id===sel||nodeSel(n)===sel||(sel.startsWith('ci:')&&n.cis&&n.cis.includes(sel.slice(3)))); if(!n) return;
+  const r=c.getBoundingClientRect(), k=Math.max(ui.view.k,.85);
+  ui.view={k,x:r.width/2-(n.x+n.w/2)*k,y:r.height/2-(n.y+n.h/2)*k}; applyView(true);
+}
+
+/* ---------- service map: page, toolbar, events ---------- */
+function toolHTML(){
+  const inApp=ui.scope!=='portfolio', opt=(v,l,cur)=>'<option value="'+v+'" '+(v===cur?'selected':'')+'>'+l+'</option>';
+  const names=[...state.apps.map(a=>a.name),...state.cis.map(c=>c.name)];
+  if(inApp) curApp().comps.forEach(c=>names.push(c.name));
+  return '<nav class="crumb" aria-label="Map scope"><button class="'+(inApp?'':'cur')+'" data-act="open-portfolio">All applications</button>'+(inApp?'<span class="sep">/</span><span class="cur">'+esc(curApp().name)+'</span>':'')+'</nav>'+
+  (inApp?'<div class="seg" role="group" aria-label="Environment"><button data-act="env" data-v="prod" aria-pressed="'+(ui.env==='prod')+'">Production</button><button data-act="env" data-v="dr" aria-pressed="'+(ui.env==='dr')+'">DR site</button></div>'+
+  '<div class="seg" role="group" aria-label="Detail level"><button data-act="detail" data-v="comp" aria-pressed="'+(ui.detail==='comp')+'">Overview</button><button data-act="detail" data-v="ci" aria-pressed="'+(ui.detail==='ci')+'">Servers</button><button data-act="detail" data-v="infra" aria-pressed="'+(ui.detail==='infra')+'">Servers + hosts</button></div>'+
+  '<label class="fld">Show <select class="inp" data-bind="overlay">'+opt('health','Health',ui.overlay)+opt('owner','Owning team',ui.overlay)+opt('change','Open changes',ui.overlay)+'</select></label>':'')+
+  ''+
+  '<span class="sp"></span>'+searchHTML('msearch',STYPES,'');
+}
+function viewMap(){
+  return '<div class="mtool" id="mtool">'+toolHTML()+'</div><div class="mbody">'+'<div class="mcanvas" id="mc"><div id="world"></div>'+
+  (ui.hintOff?'':'<div class="hint" id="mhint"><span>Drag to pan · scroll to zoom · click to trace impact</span><button data-act="hint-off">Got it</button></div>')+
+  '<div class="mlegend"><span><i class="ln"></i>Depends on</span><span><i class="ln r"></i>Impacted if it fails</span><span><i class="ln g"></i>Hosted on or via</span><span><i class="dot ok"></i>Healthy</span><span><i class="dot soon"></i>EOL soon or not seen</span><span><i class="dot eol"></i>End of life</span></div>'+
+  '<div class="zoomctl"><button class="zbtn" data-act="zoom" data-v="in" aria-label="Zoom in">+</button><button class="zbtn" data-act="zoom" data-v="out" aria-label="Zoom out">−</button><button class="zbtn" data-act="zoom" data-v="fit" aria-label="Fit to screen" style="font-size:13px">Fit</button></div></div>'+
+  '<aside class="insp" id="insp" aria-live="polite"></aside></div>';
+}
+function afterMap(){
+  setupMap(); ui.hover=null; paint(); fitView(false);
+  if(ui.pendingPan){ const s=ui.pendingPan; ui.pendingPan=null; setTimeout(()=>panTo(s),60); }
+}
+function select(sel){ ui.sel=sel; paint(); }
+function schedulePaint(){ if(rafPaint) return; rafPaint=requestAnimationFrame(()=>{rafPaint=0; paint(true); applyHL();}); }
+function setupMap(){
+  const c=$('#mc'); if(!c) return;
+  c.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('.zoomctl,.hint,.mlegend,[data-toggle],[data-open]')) return;
+    const el=e.target.closest('.node'), row=e.target.closest('.crow');
+    drag={mode:el?'node':'pan',sx:e.clientX,sy:e.clientY,moved:false,el,ci:row?row.dataset.ci:null,ox:ui.view.x,oy:ui.view.y};
+    if(el){ const n=scene.nodes.find(n=>n.id===el.dataset.id); drag.n=n; drag.nx=n.x; drag.ny=n.y; }
+    c.setPointerCapture(e.pointerId);
+  });
+  c.addEventListener('pointermove',e=>{
+    if(!drag) return; const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
+    if(!drag.moved&&Math.hypot(dx,dy)<5) return;
+    drag.moved=true;
+    if(drag.mode==='pan'){ ui.view.x=drag.ox+dx; ui.view.y=drag.oy+dy; applyView(false); c.classList.add('panning'); }
+    else { ui.pos[posKey(drag.n.id)]={x:drag.nx+dx/ui.view.k,y:drag.ny+dy/ui.view.k}; schedulePaint(); }
+  });
+  const end=e=>{
+    if(!drag) return; const d=drag; drag=null; c.classList.remove('panning');
+    try{ c.releasePointerCapture(e.pointerId); }catch(_){}
+    if(d.moved) return;
+    if(d.el){ select(d.ci?'ci:'+d.ci:d.el.dataset.sel); }
+    else if(ui.sel){ select(null); }
+  };
+  c.addEventListener('pointerup',end); c.addEventListener('pointercancel',end);
+  c.addEventListener('click',e=>{
+    const t=e.target.closest('[data-toggle]'), o=e.target.closest('[data-open]');
+    if(t){ const k=t.dataset.toggle; if(ui.exp.has(k)) ui.exp.delete(k); else ui.exp.add(k); ui.detail='custom'; $('#mtool').innerHTML=toolHTML(); paint(); }
+    else if(o){ openApp(o.dataset.open); }
+  });
+  c.addEventListener('dblclick',e=>{ const el=e.target.closest('.node[data-id^="a:"]'); if(el) openApp(el.dataset.id.slice(2)); });
+  c.addEventListener('wheel',e=>{ e.preventDefault(); const r=c.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top,ui.view.k*Math.exp(-e.deltaY*.0016),false); },{passive:false});
+  c.addEventListener('mouseover',e=>{ if(drag&&drag.moved) return; const n=e.target.closest('.node'), id=n?n.dataset.sel:null; if(id!==ui.hover){ ui.hover=id; applyHL(); } });
+  c.addEventListener('mouseleave',()=>{ if(ui.hover){ ui.hover=null; applyHL(); } });
+  c.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('.node')){ select(e.target.dataset.sel); } });
+}
+function openApp(id){ ui.scope=id; ui.app=id; ui.sel=null; ui.pos={}; go('map'); }
+function doSearch(v){
+  const q=v.trim().toLowerCase(), ty=ui.stype.msearch||'all'; if(!q) return;
+  if(ty==='all'||ty==='app'){
+    const app=state.apps.find(a=>a.name.toLowerCase()===q);
+    if(app){ ui.scope=app.id; ui.app=app.id; ui.sel=null; render(); return; }
+    if(ty==='app'){ toast('No application called "'+v+'".'); return; }
+  }
+  if(ty==='all'||ty==='tier'){
+    const here=ui.scope!=='portfolio'?curApp().comps.find(x=>x.name.toLowerCase()===q&&x.tier!=='client'):null;
+    const other=here?null:state.apps.map(a=>({a,c:a.comps.find(x=>x.name.toLowerCase()===q&&x.tier!=='client')})).find(o=>o.c);
+    if(here){ ui.sel='c:'+here.id; paint(); panTo(ui.sel); return; }
+    if(other){ ui.scope=other.a.id; ui.app=other.a.id; ui.sel='c:'+other.c.id; ui.pendingPan=ui.sel; render(); return; }
+    if(ty==='tier'){ toast('No tier called "'+v+'".'); return; }
+  }
+  const c=state.cis.find(x=>x.name.toLowerCase()===q&&(ty==='all'||ckind(x)===ty));
+  if(c){
+    const m=mappedTo(c.name), sel='ci:'+c.name;
+    if(ui.scope==='portfolio'&&scene.nodes.some(n=>n.name===c.name)){ ui.sel=sel; paint(); panTo(sel); return; }
+    const here=m.filter(x=>x.app.id===ui.scope), pick=here[0]||m[0];
+    if(pick){ ui.scope=pick.app.id; ui.app=pick.app.id; ui.env=pick.env; ui.exp.add(pick.app.id+':'+pick.comp.id); ui.detail='custom'; ui.sel=sel; ui.pendingPan=sel; render(); return; }
+    ui.sel=sel; if(ui.scope==='portfolio') toast(c.name+' is not mapped to any application yet.'); renderInspector(); return;
+  }
+  toast('Nothing called "'+v+'" in '+(STYPES.find(t=>t[0]===ty)||['','that type'])[1].toLowerCase()+'.');
+}
+
+/* ---------- service map: inspector ---------- */
+const ihead=(icon,title,sub,cls)=>'<div class="ihead '+(cls||'')+'"><span class="ico big">'+ico(icon,22)+'</span><div><h2>'+esc(title)+'</h2><div class="ns">'+sub+'</div></div></div>';
+const ih=t=>'<h4 class="ih">'+t+'</h4>';
+const irow=(id,title,sub,right)=>'<button class="irow" data-act="sel" data-v="'+esc(id)+'"><span class="ir-t"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+(right||'')+'</button>';
+function impactBlock(){
+  const fs=focusSets(true); if(!fs) return '';
+  const by=Object.fromEntries(scene.nodes.map(n=>[n.id,n]));
+  const mk=set=>[...set].map(i=>by[i]).filter(Boolean), up=mk(fs.up), dn=mk(fs.down);
+  const cisOf=l=>{const s=new Set(); l.forEach(n=>(n.cis||[]).forEach(x=>s.add(x))); return s.size;};
+  const chips=l=>l.map(n=>'<button class="ichip" data-act="sel" data-v="'+esc(nodeSel(n))+'">'+esc(nodeLabel(n))+'</button>').join('');
+  const unit=ui.scope==='portfolio'?'application':'tier';
+  return '<div class="impact"><div class="ib-h">If this fails</div>'+(up.length?'<div><b>'+up.length+'</b> '+unit+(up.length===1?'':'s')+' impacted'+(cisOf(up)?' · <b>'+cisOf(up)+'</b> CIs':'')+'</div><div class="ichips">'+chips(up)+'</div>':'<div class="muted">Nothing else depends on it.</div>')+'</div>'+
+  '<div class="depends"><div class="ib-h">It depends on</div>'+(dn.length?'<div class="ichips">'+chips(dn)+'</div>':'<div class="muted">No dependencies mapped.</div>')+'</div>';
+}
+const tile=(k,v,cls)=>'<div class="tile2'+(cls?' '+cls:'')+'"><div class="tk">'+k+'</div><div class="tv">'+v+'</div></div>';
+const tilesH=a=>'<div class="tiles2">'+a.join('')+'</div>';
+const LVL={crit:['At risk','!'],warn:['Needs attention','!'],ok:['Healthy','✓']};
+const chipH=l=>'<span class="schip '+l+'"><i>'+LVL[l][1]+'</i>'+LVL[l][0]+'</span>';
+const whyH=r=>ih('Why this status')+'<div class="why">'+r.map(x=>'<div><i class="wd '+x[0]+'"></i><span>'+esc(x[1])+'</span></div>').join('')+'</div>';
+const lvlOf=r=>r.some(x=>x[0]==='crit')?'crit':r.some(x=>x[0]==='warn')?'warn':'ok';
+const topH=(meta,clear)=>'<div class="imeta"><span>'+meta+'</span>'+(clear?'<button class="xbtn" data-act="clear-sel" aria-label="Clear selection">×</button>':'')+'</div>';
+function ciReasons(names){
+  const r=[], list=names.map(ci).filter(Boolean), by=k=>list.filter(x=>health(x)===k);
+  const eol=by('eol'), seen=by('seen'), soon=by('soon');
+  const nm=l=>l.slice(0,3).map(x=>x.name).join(', ')+(l.length>3?' +'+(l.length-3):'');
+  if(eol.length) r.push(['crit',eol.length+(eol.length===1?' CI is':' CIs are')+' past end of life ('+nm(eol)+')']);
+  if(seen.length) r.push(['warn',seen.length+(seen.length===1?' CI has':' CIs have')+' not been seen for over 30 days ('+nm(seen)+')']);
+  if(soon.length) r.push(['warn',soon.length+(soon.length===1?' CI reaches':' CIs reach')+' end of support within 90 days ('+nm(soon)+')']);
+  return r;
+}
+function inspOverview(){
+  if(ui.scope!=='portfolio') return inspApp(ui.scope,true);
+  const plat=scene.nodes.filter(n=>n.kind==='plat');
+  return '<h2 class="big">Service map</h2><p class="muted" style="margin:-6px 0 14px">How your business services, applications and shared platform fit together.</p>'+
+  '<div class="tip">'+ico('graph',18)+'<span><b>Click an application</b> to see which shared infrastructure it relies on, or a shared CI to see everything it would take down.</span></div>'+
+  '<div class="tip">'+ico('grid',18)+'<span><b>Use the arrow on an application</b> to open its tiers, flows and servers.</span></div>'+
+  ih('Shared platform, highest risk first')+'<div class="ilist">'+plat.map(n=>irow('ci:'+n.name,n.name,n.uses.length+' applications depend on it · '+(n.ci?n.ci.type:''),pill(HPILL[health(n.ci)],HLABEL[health(n.ci)]))).join('')+'</div>';
+}
+function inspApp(id,overview){
+  const a=state.apps.find(x=>x.id===id); if(!a) return '';
+  const s=appStats(a), names=appCIs(a), r=ciReasons(names), env=ui.env;
+  if(s.dr<s.total) r.push([s.dr===0?'crit':'warn',(s.total-s.dr)+' of '+s.total+' tiers have no DR mapping']);
+  if(!r.length) r.push(['ok','Every mapped CI is supported and recently seen, and every tier has DR.']);
+  const okN=names.filter(n=>health(ci(n))==='ok').length, pct=names.length?Math.round(okN/names.length*100):0;
+  let go='';
+  if(overview){
+    const att=[];
+    a.comps.filter(c=>c.tier!=='client').forEach(c=>{
+      c.items[env].forEach(nm=>{ const h=health(ci(nm)); if(h==='eol'||h==='seen'||h==='soon') att.push(irow('ci:'+nm,nm,c.name+' · '+HLABEL[h],pill(HPILL[h],HLABEL[h]))); });
+      if(env==='prod'&&!c.items.dr.length) att.push(irow('c:'+c.id,c.name,'No DR mapping',pill('warn','Gap')));
+    });
+    go=ih('Go to')+'<div class="ilist">'+(att.join('')||'<div class="muted">Nothing flagged.</div>')+'</div>'+
+       '<div class="tip" style="margin-top:12px">'+ico('graph',18)+'<span><b>Click any box</b> to trace what it depends on and what breaks if it fails. The arrow on a box lists its servers.</span></div>';
+  }
+  return topH(esc(a.code)+' · '+esc(a.service),!overview)+chipH(lvlOf(r))+'<h2 class="big">'+esc(a.name)+'</h2>'+
+  '<div class="prog"><span>CI health</span><b>'+pct+'% healthy</b></div>'+hbarHTML(names)+
+  tilesH([tile('Criticality',critPill(a.crit)),tile('Tier',esc(a.tier)),tile('Owner',esc(a.owner)),tile('RTO',esc(a.rto)),tile('Data class',esc(a.dataClass)),tile('Mapped',a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs')])+
+  whyH(r)+go+(overview?'':impactBlock())+
+  '<div class="bigbtns">'+(overview?'':'<button class="bigbtn primary" data-act="open-app" data-app="'+a.id+'">Open architecture</button>')+'<button class="bigbtn '+(overview?'primary':'tint')+'" data-act="edit-map" data-app="'+a.id+'">Edit mapping</button><button class="bigbtn tint" data-act="app-edit" data-app="'+a.id+'">Edit details</button></div>';
+}
+function inspComp(id){
+  const app=curApp(), c=app.comps.find(x=>x.id===id); if(!c) return inspOverview();
+  const items=c.items[ui.env], ins=app.flows.filter(f=>f.to===id), outs=app.flows.filter(f=>f.from===id), ch=app.changes[id];
+  const cn=i=>app.comps.find(x=>x.id===i).name;
+  const r=ciReasons(items);
+  if(c.tier!=='client'&&!items.length) r.push(['warn',ui.env==='dr'?'Nothing is mapped for the DR site':'No servers are mapped to this tier']);
+  if(c.tier!=='client'&&ui.env==='prod'&&!c.items.dr.length) r.push(['warn','No DR mapping for this tier']);
+  if(!r.length) r.push(['ok',c.tier==='client'?'Entry point of the application.':'All mapped CIs are supported and recently seen.']);
+  return topH(esc(app.name)+' · '+TL[c.tier],true)+chipH(lvlOf(r))+'<h2 class="big">'+esc(c.name)+'</h2>'+
+  tilesH([tile('Technology',esc(c.tech)),tile('Owning team',esc(TEAM[c.tier])),tile('Open change',ch?esc(ch.id):'None')])+
+  whyH(r)+impactBlock()+
+  (c.tier==='client'?'':ih(items.length+' '+(ui.env==='dr'?'DR':'production')+' CIs')+'<div class="ilist">'+(items.map(nm=>{const x=ci(nm),h=health(x); return irow('ci:'+nm,nm,x?x.ip+' · '+(x.os||x.model):'Not in CMDB',pill(HPILL[h],HLABEL[h]));}).join('')||'<div class="muted">Nothing mapped yet.</div>')+'</div>')+
+  ih('Traffic')+'<div class="ilist">'+ins.map(f=>irow('c:'+f.from,cn(f.from),'sends '+f.label+' to this','')).join('')+outs.map(f=>irow('c:'+f.to,cn(f.to),'this sends '+f.label,'')).join('')+((ins.length+outs.length)?'':'<div class="muted">No flows drawn.</div>')+'</div>'+
+  '<div class="bigbtns"><button class="bigbtn primary" data-act="edit-map" data-app="'+app.id+'">Edit mapping</button></div>';
+}
+function inspCI(name){
+  const x=ci(name); if(!x) return topH('Not found',true)+'<h2 class="big">'+esc(name)+'</h2><p class="muted">Not in the CMDB.</p>';
+  const h=health(x), maps=mappedTo(name), l=lifecycle(x.os), r=[];
+  if(h==='eol') r.push(['crit',x.os+': '+lifeText(x.os)]);
+  if(status(x)==='Not seen') r.push(['warn','Not seen for '+daysAgo(x.lastSeen)+' days'+(x.missing?' (missing from the latest export)':'')]);
+  if(h==='soon') r.push(['warn',x.os+': '+lifeText(x.os)]);
+  if(x.type==='Server'&&!maps.length) r.push(['warn','Not mapped to any application']);
+  if(!r.length) r.push(['ok',(x.os?lifeText(x.os)+'. ':'')+'Last seen '+daysAgo(x.lastSeen)+' days ago.']);
+  const link=n=>n?'<button class="linkbtn mono" data-act="sel" data-v="ci:'+esc(n)+'">'+esc(n)+'</button>':'—';
+  return topH(x.id+' · '+esc(x.type)+(x.kind?' · '+x.kind:''),true)+chipH(lvlOf(r))+'<h2 class="big mono">'+esc(x.name)+'</h2>'+
+  tilesH([tile('IP address',esc(x.ip),'mono'),tile('Network zone',zoneOf(x.ip)),tile('Serial',esc(x.serial),'mono'),tile('Last seen',x.lastSeen),tile('OS / firmware',esc(x.os||'—'),'wide'),tile('Model',esc(x.model||'—'),'wide'),tile('Hosted on',link(x.host)),tile('Connected to',link(x.switch))])+
+  whyH(r)+impactBlock()+
+  ih('Used by')+'<div class="ilist">'+(maps.length?maps.map(m=>'<button class="irow" data-act="open-ci-in" data-app="'+m.app.id+'" data-comp="'+m.comp.id+'" data-env="'+m.env+'" data-v="'+esc(name)+'"><span class="ir-t"><b>'+esc(m.app.name)+'</b><small>'+esc(m.comp.name)+' · '+(m.env==='dr'?'DR':'Production')+'</small></span></button>').join(''):'<div class="muted">Not mapped to an application.</div>')+'</div>'+
+  '<div class="bigbtns">'+(maps.length?'':'<button class="bigbtn primary" data-act="go-mapping">Map this CI</button>')+'<button class="bigbtn '+(maps.length?'primary':'tint')+'" data-act="open-inv" data-v="'+esc(name)+'">Open in inventory</button></div>';
+}
+function renderInspector(){
+  const el=$('#insp'); if(!el) return; const s=ui.sel;
+  el.innerHTML=!s?inspOverview():s.startsWith('c:')?inspComp(s.slice(2)):s.startsWith('a:')?inspApp(s.slice(2)):inspCI(s.slice(3));
+}
+
+/* ---------- drawers (used by the inventory page) ---------- */
+function openDrawer(html){ const d=$('#drawer'); d.innerHTML=html; d.hidden=false; d.scrollTop=0; }
+function closeDrawer(){ const d=$('#drawer'); if(d) d.hidden=true; }
+function drawerCI(name){
+  const c=ci(name);
+  if(!c){ openDrawer(`<div class="dr-top"><div><h2>${esc(name)}</h2>${pill('mute','Not in CMDB')}</div><button class="btn sm" data-act="close">Close</button></div><p class="muted">This name is referenced by a mapping but no CI with this name exists. Import it from Lansweeper first.</p>`); return; }
+  const h=health(c), maps=mappedTo(name);
+  const link=n=>n?(ci(n)?`<button class="linkbtn mono" data-act="ci" data-v="${esc(n)}">${esc(n)}</button>`:`<span class="mono">${esc(n)}</span>`):'<span class="muted">—</span>';
+  const mapHtml=maps.length?`<div class="list">${maps.map(m=>`<div class="row"><span><b>${esc(m.app.name)}</b><br><span class="muted">${esc(m.comp.name)} · ${m.env==='dr'?'DR':'Production'}</span></span><button class="btn sm" data-act="open-arch" data-app="${m.app.id}" data-env="${m.env}">View</button></div>`).join('')}</div>`:`<div class="banner hint" style="margin:10px 0"><span>Not mapped to any application.</span><button class="btn sm" data-act="go-mapping">Map this CI</button></div>`;
+  openDrawer(`<div class="dr-top"><div><h2 class="mono">${esc(c.name)}</h2><div class="gap">${pill('info',c.type+(c.kind?' · '+c.kind:''))}${pill(HPILL[h],HLABEL[h])}</div></div><button class="btn sm" data-act="close">Close</button></div>
+  <dl class="kv"><dt>CMDB ID</dt><dd class="mono">${c.id}</dd><dt>IP address</dt><dd class="mono">${esc(c.ip)}</dd><dt>Network zone</dt><dd>${zoneOf(c.ip)} <span class="muted">(from subnet lookup)</span></dd>
+  <dt>Serial (match key)</dt><dd class="mono">${esc(c.serial)}</dd><dt>OS / firmware</dt><dd>${esc(c.os||'—')}<br><span class="muted">${esc(c.os?lifeText(c.os):'')}</span></dd><dt>Model</dt><dd>${esc(c.model||'—')}</dd>
+  <dt>Hosted on</dt><dd>${link(c.host)}</dd><dt>Connected to</dt><dd>${link(c.switch)}</dd><dt>Last seen</dt><dd>${c.lastSeen} <span class="muted">(${daysAgo(c.lastSeen)} d ago)${c.missing?' · missing from latest export':''}</span></dd><dt>Source</dt><dd>Lansweeper export</dd></dl>
+  <h2>Mapped to</h2>${mapHtml}`);
+}
+
+/* ---------- inventory ---------- */
+const HORD={eol:0,seen:1,soon:2,ok:3,unk:4};
+const INVK=['Server','Network','Hypervisor'];
+const INVF=[['Server','Servers',c=>ckind(c)==='Server'],['Network','Network',c=>ckind(c)==='Network'],['Hypervisor','Hypervisors',c=>ckind(c)==='Hypervisor'],['eol','End of life',c=>health(c)==='eol'],['soon','EOL soon',c=>health(c)==='soon'],['seen','Not seen',c=>health(c)==='seen'],['unm','Unmapped',c=>c.type==='Server'&&!mappedTo(c.name).length]];
+const INVC=[['CI','name'],['IP address','ip'],['Zone','zone'],['OS / model','os'],['Health','health'],['Mapped to','mapped'],['Last seen','seen','r']];
+const INVKEY={name:c=>c.name,ip:c=>c.ip.split('.').map(n=>n.padStart(3,'0')).join('.'),zone:c=>zoneOf(c.ip),os:c=>c.os||'',health:c=>HORD[health(c)]??9,mapped:c=>[...new Set(mappedTo(c.name).map(x=>x.app.name))].join(', '),seen:c=>daysAgo(c.lastSeen)};
+function invHead(){ return '<tr>'+INVC.map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.invSort.k===k?' on '+(ui.invSort.d>0?'asc':'desc'):'')+'" data-act="inv-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+l+'"><span>'+l+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
+function invChips(){
+  const on=ui.invF;
+  return '<span class="fl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters</span>'+
+  INVF.map(([id,l,f])=>'<button class="fchip'+(on.has(id)?' on':'')+'" data-act="inv-chip" data-v="'+id+'" aria-pressed="'+on.has(id)+'">'+l+'<i>'+state.cis.filter(f).length+'</i></button>').join('')+
+  (on.size?'<button class="clr" data-act="inv-clear">Clear filters</button>':'');
+}
+function viewInventory(){
+  return '<div class="ptitle"><h1>CI inventory</h1><span class="tot2">'+state.cis.length+' total</span><span class="sp"></span><a class="cbtn" href="#import" style="text-decoration:none">'+ico('upload',16)+'Import from Lansweeper</a></div>'+
+  '<div class="fbar">'+searchHTML('inv-q',STYPES,ui.inv.q)+'<span class="sp"></span><span class="muted" id="inv-count"></span></div>'+
+  '<div class="fchips" id="inv-chips">'+invChips()+'</div>'+
+  '<div class="alist-wrap"><table class="alist compact"><thead id="inv-head">'+invHead()+'</thead><tbody id="inv-body"></tbody></table></div>';
+}
+function refreshInv(){ const h=$('#inv-head'); if(h){ h.innerHTML=invHead(); $('#inv-chips').innerHTML=invChips(); renderInvTable(); } }
+function renderInvTable(){
+  const i=ui.inv, q=i.q.trim().toLowerCase(), ty=ui.stype['inv-q']||'all';
+  const kinds=INVF.filter(f=>INVK.includes(f[0])&&ui.invF.has(f[0])), others=INVF.filter(f=>!INVK.includes(f[0])&&ui.invF.has(f[0]));
+  let rows=state.cis.filter(c=>{
+    const m=mappedTo(c.name); let ok;
+    if(ty==='app') ok=!q||m.some(x=>x.app.name.toLowerCase().includes(q));
+    else if(ty==='tier') ok=!q||m.some(x=>x.comp.name.toLowerCase().includes(q));
+    else ok=(ty==='all'||ckind(c)===ty)&&(!q||[c.name,c.ip,c.serial,c.os,c.model].join(' ').toLowerCase().includes(q)||(ty==='all'&&m.some(x=>(x.app.name+' '+x.comp.name).toLowerCase().includes(q))));
+    return ok&&(!kinds.length||kinds.some(f=>f[2](c)))&&others.every(f=>f[2](c));
+  });
+  const sk=INVKEY[ui.invSort.k]||INVKEY.name; rows.sort((x,y)=>ui.invSort.d*cmp(sk(x),sk(y))||x.name.localeCompare(y.name));
+  $('#inv-count').textContent=rows.length+' of '+state.cis.length+' CIs';
+  $('#inv-body').innerHTML=rows.map(c=>{ const h=health(c), m=mappedTo(c.name), apps=[...new Set(m.map(x=>x.app.name))];
+    return '<tr class="arow" data-act="ci" data-v="'+esc(c.name)+'" tabindex="0"><td><b class="an">'+esc(c.name)+'</b><small class="inl2">'+esc(c.type)+(c.kind?' · '+c.kind:'')+'</small></td><td>'+esc(c.ip)+'</td><td>'+zoneOf(c.ip)+'</td><td>'+esc(c.os||'—')+'<small class="inl2">'+esc(c.model)+'</small></td><td>'+pill(HPILL[h],HLABEL[h])+'</td>'+
+    '<td>'+(apps.length?esc(apps.join(', ')):(c.type==='Server'?pill('warn','Unmapped'):'<span class="muted">Infrastructure</span>'))+'</td><td class="r">'+daysAgo(c.lastSeen)+' d ago</td></tr>'; }).join('')||'<tr><td colspan="7" class="empty">No CIs match the current filters.</td></tr>';
+}
+
+/* ---------- import ---------- */
+const HEAD='AssetName,IPAddress,SerialNumber,AssetType,OS,Model,HostedOn,Switch,LastSeen';
+function buildSample(){
+  const rows=[HEAD];
+  const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+  state.cis.filter(c=>c.name!=='TEST-APP-77').forEach(c=>{
+    let ip=c.ip, os=c.os, seen=c.lastSeen;
+    if(c.name==='APP-APP-01') ip='10.20.1.131';
+    if(c.name==='API-APP-02') os='RHEL 8.9';
+    if(c.name==='esx-app-02') os='VMware ESXi 8.0';
+    if(status(c)==='Active') seen=TODAY_S;
+    rows.push([c.name,ip,c.serial,c.type,os,c.model,c.host,c.switch,seen].map(q).join(','));
+  });
+  rows.push('WEB-DMZ-03,10.10.0.13,SN-W003,Server,Windows Server 2019,VMware VM,esx-dmz-01,SW-DMZ-01,'+TODAY_S);
+  rows.push('SQL-DB-03,10.30.0.53,SN-D003,Server,Windows Server 2019,Dell PowerEdge R750,,SW-DB-01,'+TODAY_S);
+  rows.push('PRINT-LAB-02,10.20.3.40,,Server,Windows Server 2019,VMware VM,esx-app-01,SW-APP-01,'+TODAY_S);
+  rows.push('APP-TMP-05,10.20.1.999,SN-T005,Server,RHEL 8.6,VMware VM,esx-app-01,SW-APP-01,'+TODAY_S);
+  return rows.join('\n');
+}
+function parseCsv(t){
+  const rows=[]; let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){ const ch=t[i];
+    if(q){ if(ch==='"'){ if(t[i+1]==='"'){f+='"';i++;} else q=false; } else f+=ch; }
+    else if(ch==='"') q=true;
+    else if(ch===','){ r.push(f); f=''; }
+    else if(ch==='\n'||ch==='\r'){ if(ch==='\r'&&t[i+1]==='\n') i++; r.push(f); f=''; if(r.length>1||r[0]!=='') rows.push(r); r=[]; }
+    else f+=ch; }
+  if(f!==''||r.length){ r.push(f); rows.push(r); }
+  return rows;
+}
+const validIp=ip=>/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)&&ip.split('.').every(o=>+o<=255);
+function analyze(text){
+  const rows=parseCsv(text.trim()); if(rows.length<2) return {error:'The file needs a header row and at least one data row.'};
+  const H=rows[0].map(h=>h.trim().toLowerCase());
+  const miss=['assetname','ipaddress','serialnumber','assettype'].filter(h=>!H.includes(h));
+  if(miss.length) return {error:'Missing required columns: '+miss.join(', ')+'. Expected: '+HEAD};
+  const get=(r,k)=>{const i=H.indexOf(k); return i<0?'':(r[i]||'').trim();};
+  const seenSerial=new Set(), list=[];
+  rows.slice(1).forEach((r,idx)=>{
+    const row={name:get(r,'assetname'),ip:get(r,'ipaddress'),serial:get(r,'serialnumber'),type:get(r,'assettype')||'Server',os:get(r,'os'),model:get(r,'model'),host:get(r,'hostedon'),switch:get(r,'switch'),lastSeen:get(r,'lastseen')||TODAY_S};
+    const e={line:idx+2,row};
+    let why='';
+    if(!row.name) why='Missing asset name'; else if(!row.serial) why='Missing serial number (match key)'; else if(!validIp(row.ip)) why='Invalid IP address'; else if(!CI_TYPES.includes(row.type)) why='Unknown asset type '+row.type; else if(!/^\d{4}-\d{2}-\d{2}$/.test(row.lastSeen)||isNaN(new Date(row.lastSeen))) why='LastSeen must be YYYY-MM-DD'; else if(seenSerial.has(row.serial)) why='Duplicate serial in file';
+    if(why){ e.action='rejected'; e.note=why; list.push(e); return; }
+    seenSerial.add(row.serial);
+    const ex=state.cis.find(c=>c.serial===row.serial);
+    if(!ex){ e.action='new'; e.note='New CI'; }
+    else{
+      const ch=[]; [['name','name'],['ip','IP'],['os','OS'],['model','model'],['host','host'],['switch','switch']].forEach(([k,l])=>{ if((ex[k]||'')!==row[k]) ch.push(l+': '+(ex[k]||'—')+' → '+(row[k]||'—')); });
+      if(ex.missing) ch.push('seen again');
+      if(ch.length){ e.action='changed'; e.note=ch.join('; '); } else { e.action='unchanged'; e.note='No change'; }
+    }
+    list.push(e);
+  });
+  const missing=state.cis.filter(c=>!seenSerial.has(c.serial));
+  return {list,missing};
+}
+const SQL=`-- Lansweeper to CMDB export. Template: check table and column names against your Lansweeper version.
+SELECT
+    a.AssetName                              AS AssetName,
+    a.IPAddress                              AS IPAddress,
+    ac.Serialnumber                          AS SerialNumber,
+    CASE
+      WHEN t.AssetTypeName LIKE '%ESX%' OR t.AssetTypeName LIKE '%Hyper-V%' THEN 'Hypervisor'
+      WHEN t.AssetTypeName LIKE '%Switch%'                                  THEN 'Switch'
+      WHEN t.AssetTypeName LIKE '%Firewall%'                                THEN 'Firewall'
+      WHEN t.AssetTypeName LIKE '%F5%' OR t.AssetTypeName LIKE '%Load%'     THEN 'Load balancer'
+      ELSE 'Server'
+    END                                      AS AssetType,
+    COALESCE(os.Caption, '')                 AS OS,
+    COALESCE(ac.Model, '')                   AS Model,
+    ''                                       AS HostedOn,   -- fill from your VM-to-host source
+    ''                                       AS [Switch],   -- fill from your switch-port source
+    CONVERT(varchar(10), a.Lastseen, 23)     AS LastSeen
+FROM tblAssets a
+JOIN tblAssetCustom ac           ON ac.AssetID = a.AssetID
+LEFT JOIN tsysAssetTypes t       ON t.AssetType = a.Assettype
+LEFT JOIN tblOperatingsystem os  ON os.AssetID = a.AssetID
+WHERE ac.State = 1                                    -- active assets only
+  AND a.Lastseen > DATEADD(day, -90, GETDATE())       -- seen in the last 90 days
+  AND (t.AssetTypeName <> 'Windows' OR os.Caption LIKE '%Server%')  -- skip workstations
+ORDER BY a.AssetName;`;
+const PS=`# Scheduled on the self-hosted agent, read-only SQL login
+Invoke-Sqlcmd -ServerInstance $env:LSWR_SQL -Database lansweeperdb -InputFile .\\lansweeper-export.sql |
+  Export-Csv -Path .\\lansweeper-export.csv -NoTypeInformation -Encoding UTF8`;
+function viewImport(){
+  if(!ui.imp.csv) ui.imp.csv=buildSample();
+  const zr=ZONES.map(z=>`<tr><td class="mono">${z[2]}</td><td>${z[1]}</td></tr>`).join('');
+  const log=state.importLog.map(l=>`<li><span class="muted">${esc(l.when)}</span> · ${esc(l.text)}</li>`).join('');
+  return `<div class="ptitle"><h1>Lansweeper import</h1><span class="sp"></span><a class="cbtn" href="#inventory">View CI inventory</a></div><p class="lead">Upload a Lansweeper report export (CSV). The hub validates every row, matches CIs on serial number, and shows exactly what will be created, updated or flagged before anything is written to the work item store.</p>
+  <div class="drop"><label class="btn" for="imp-file">Choose CSV file</label><input type="file" id="imp-file" accept=".csv,.txt" hidden><button class="btn" data-act="imp-sample">Load sample export</button><span class="muted">Sample has two new servers, three changes, two bad rows and one server missing.</span></div>
+  <details class="panel" style="margin:14px 0" ${ui.sqlOpen?'open':''} data-sqld><summary style="cursor:pointer;font-weight:800">Generate the export with SQL instead</summary>
+    <p class="muted" style="margin:10px 0">Run this against the Lansweeper database to produce exactly the columns this page expects. Paste it into Lansweeper's report builder and export to CSV, or schedule it.</p>
+    <textarea class="inp" id="sql-text" rows="14" readonly spellcheck="false" aria-label="Lansweeper export SQL">${esc(SQL)}</textarea>
+    <div class="bar" style="margin:10px 0"><button class="btn primary" data-act="copy-sql">Copy SQL</button><span class="muted">Needs a read-only login. Nothing is written back to Lansweeper.</span></div>
+    <h2 style="margin-top:14px">Run it on a schedule (PowerShell)</h2>
+    <pre>${esc(PS)}</pre>
+    <h2 style="margin-top:16px">Where each column comes from</h2>
+    <div class="tblwrap"><table><thead><tr><th>CSV column</th><th>Lansweeper source</th><th>Note</th></tr></thead><tbody>
+      <tr><td class="mono">AssetName</td><td class="mono">tblAssets.AssetName</td><td></td></tr>
+      <tr><td class="mono">IPAddress</td><td class="mono">tblAssets.IPAddress</td><td>Used to work out the network zone</td></tr>
+      <tr><td class="mono">SerialNumber</td><td class="mono">tblAssetCustom.Serialnumber</td><td>The match key between exports</td></tr>
+      <tr><td class="mono">AssetType</td><td class="mono">tsysAssetTypes.AssetTypeName</td><td>Mapped to Server, Switch, Firewall, Load balancer or Hypervisor</td></tr>
+      <tr><td class="mono">OS, Model</td><td class="mono">tblOperatingsystem.Caption, tblAssetCustom.Model</td><td>OS text is matched against the lifecycle table</td></tr>
+      <tr><td class="mono">HostedOn, Switch</td><td class="muted">Site specific</td><td>Left blank until you choose a source, for example vCenter data or switch port discovery</td></tr>
+      <tr><td class="mono">LastSeen</td><td class="mono">tblAssets.Lastseen</td><td>Drives the "Not seen" status</td></tr>
+    </tbody></table></div></details>
+  <div class="bar" style="margin-bottom:6px"><b>Export contents</b><span class="muted">Editable. Expected columns: <span class="mono">${HEAD}</span></span></div>
+  <textarea class="inp" id="imp-csv" rows="8" spellcheck="false" aria-label="CSV contents">${esc(ui.imp.csv)}</textarea>
+  <div class="bar"><button class="btn primary" data-act="imp-run">Validate and preview</button></div>
+  <div id="imp-out"></div>
+  <div class="two" style="margin-top:22px"><div><h2>Subnet to zone lookup</h2><div class="tblwrap"><table><thead><tr><th>Subnet</th><th>Zone</th></tr></thead><tbody>${zr}</tbody></table></div></div><div><h2>Import history</h2><ul class="muted" style="margin:0;padding-left:18px">${log}</ul></div></div>`;
+}
+function renderImpOut(){
+  const o=$('#imp-out'); if(!o) return; const r=ui.imp.res;
+  if(!r){ o.innerHTML=''; return; }
+  if(r.error){ o.innerHTML=`<div class="banner" style="border-color:var(--crit);background:var(--crit-soft)"><div><b>Cannot read this file.</b> ${esc(r.error)}</div></div>`; return; }
+  const n=a=>r.list.filter(x=>x.action===a).length;
+  const shown=r.list.filter(x=>x.action!=='unchanged');
+  const badge={new:'ok',changed:'info',rejected:'crit',unchanged:'mute'};
+  o.innerHTML=`<div class="tiles" style="margin-top:6px"><div class="tile"><b>${n('new')}</b><span>New CIs</span></div><div class="tile"><b>${n('changed')}</b><span>Changed</span></div><div class="tile"><b>${n('unchanged')}</b><span>Unchanged (no write)</span></div><div class="tile ${n('rejected')?'c':''}"><b>${n('rejected')}</b><span>Rejected rows</span></div><div class="tile ${r.missing.length?'w':''}"><b>${r.missing.length}</b><span>In CMDB but not in file</span></div></div>
+  <div class="tblwrap"><table><thead><tr><th>Line</th><th>Asset</th><th>Action</th><th>Detail</th></tr></thead><tbody>${shown.map(x=>`<tr><td class="num">${x.line}</td><td class="mono">${esc(x.row.name||'(blank)')}<small>${esc(x.row.serial||'no serial')}</small></td><td>${pill(badge[x.action],x.action[0].toUpperCase()+x.action.slice(1))}</td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nothing to change.</td></tr>'}</tbody></table></div>
+  ${r.missing.length?`<p class="muted" style="margin-top:10px">Not in this file: <span class="mono">${r.missing.map(c=>esc(c.name)).join(', ')}</span></p>`:''}
+  <div class="bar"><label><input type="checkbox" id="imp-miss" ${r.missing.length?'checked':''}> Flag CIs missing from the file as "Not seen" (never deleted)</label><span class="sp"></span><button class="btn primary" data-act="imp-apply" ${n('new')+n('changed')+(r.missing.length?1:0)===0?'disabled':''}>Apply to CMDB</button></div>`;
+}
+function applyImport(){
+  const r=ui.imp.res; if(!r||r.error) return;
+  const flag=$('#imp-miss')&&$('#imp-miss').checked; let nn=0,nc=0;
+  r.list.forEach(x=>{
+    if(x.action==='new'){ const w=x.row; state.cis.push({id:'CI-'+(++state.nextId),type:w.type,name:w.name,ip:w.ip,serial:w.serial,os:w.os,model:w.model,kind:w.type==='Server'?(w.host?'VM':'Physical'):'',host:w.host,switch:w.switch,lastSeen:w.lastSeen,missing:false}); nn++; }
+    else if(x.action==='changed'){ const c=state.cis.find(k=>k.serial===x.row.serial); Object.assign(c,{name:x.row.name,ip:x.row.ip,os:x.row.os,model:x.row.model,host:x.row.host,switch:x.row.switch,lastSeen:x.row.lastSeen,missing:false}); nc++; }
+  });
+  let nm=0; if(flag) r.missing.forEach(c=>{c.missing=true;nm++;});
+  const t=new Date(); state.importLog.unshift({when:'20 Dec 2026 · '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),text:nn+' new, '+nc+' updated, '+nm+' flagged not seen, '+r.list.filter(x=>x.action==='rejected').length+' rejected'});
+  ui.imp.res=analyze(ui.imp.csv); render(); toast('Import applied: '+nn+' new, '+nc+' updated, '+nm+' flagged not seen.');
+}
+
+/* ---------- mapping board (drag and drop) ---------- */
+const MAPK=[['all','All'],['free','Unmapped here'],['Server','Servers'],['Network','Network'],['Hypervisor','Hypervisors']];
+function inTier(app,env,name){ return app.comps.find(c=>c.tier!=='client'&&c.items[env].includes(name)); }
+function palItems(){
+  const app=curApp(), env=ui.env, q=ui.pal.q.trim().toLowerCase(), k=ui.pal.k;
+  return state.cis.filter(c=>{
+    const t=inTier(app,env,c.name);
+    if(k==='free'&&t) return false;
+    if(k!=='all'&&k!=='free'&&ckind(c)!==k) return false;
+    return !q||[c.name,c.ip,c.type,c.os,c.model].join(' ').toLowerCase().includes(q);
+  }).sort((x,y)=>(!!inTier(app,env,x.name)-!!inTier(app,env,y.name))||x.name.localeCompare(y.name));
+}
+function palList(){
+  const app=curApp(), env=ui.env, rows=palItems();
+  return rows.map(c=>{ const t=inTier(app,env,c.name), h=health(c);
+    return '<div class="pci'+(ui.armed===c.name?' armed':'')+'" draggable="true" data-drag="ci" data-v="'+esc(c.name)+'" data-from="'+(t?t.id:'')+'" data-act="arm" tabindex="0" role="button" aria-label="'+esc(c.name)+'"><i class="dot '+h+'"></i><div class="pn"><b>'+esc(c.name)+'</b><small>'+esc(c.type)+' · '+esc(c.ip)+'</small></div>'+(t?'<span class="in" title="Mapped to '+esc(t.name)+'">'+esc(t.name)+'</span>':'<span class="in free">Unmapped</span>')+'</div>'; }).join('')||'<div class="empty2">No CIs match.</div>';
+}
+function renderPal(){ const el=$('#pal-list'); if(el) el.innerHTML=palList(); const c=$('#pal-count'); if(c) c.textContent=palItems().length+' of '+state.cis.length; }
+function palAside(cls){
+  return '<aside class="pal'+(cls?' '+cls:'')+'" data-drop="pal"><div class="pal-h"><b>Servers and devices</b><span class="muted" id="pal-count"></span></div>'+
+    '<div class="sbox psb"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.3" d="M6.5 11a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10 10l4 4"/></svg><input id="pal-q" type="search" placeholder="Search name, IP or OS" value="'+esc(ui.pal.q)+'" aria-label="Search CIs"></div>'+
+    '<div class="pk">'+MAPK.map(([id,l])=>'<button class="fchip'+(ui.pal.k===id?' on':'')+'" data-act="pal-k" data-v="'+id+'">'+l+'</button>').join('')+'</div>'+
+    '<div class="pal-list" id="pal-list">'+palList()+'</div><div class="pal-hint">Drop a chip here to detach it</div></aside>';
+}
+function mapBoard(app,env){
+  const tiers=app.comps.filter(c=>c.tier!=='client');
+  const chip=(c,n)=>{ const x=ci(n), h=health(x); return '<span class="cchip" draggable="true" data-drag="ci" data-v="'+esc(n)+'" data-from="'+c.id+'" title="Drag to another tier or back to the list"><i class="dot '+h+'"></i>'+esc(n)+'<button class="x" aria-label="Detach '+esc(n)+'" data-act="rm-item" data-comp="'+c.id+'" data-v="'+esc(n)+'">×</button></span>'; };
+  const card=c=>{ const outs=app.flows.filter(f=>f.from===c.id);
+    return '<div class="tcard tier-'+c.tier+'" data-drop="comp" data-comp="'+c.id+'" data-act="drop-armed"><div class="th"><div class="tt"><b>'+esc(c.name)+'</b><small>'+TL[c.tier]+' · '+esc(c.tech)+'</small></div><button class="ib" title="Remove tier" aria-label="Remove tier '+esc(c.name)+'" data-act="rm-comp" data-comp="'+c.id+'">×</button></div>'+
+      '<div class="tbody">'+(c.items[env].length?c.items[env].map(n=>chip(c,n)).join(''):'<div class="ph">Drop servers or devices here</div>')+'</div>'+
+      '<div class="tfl">'+outs.map(f=>{const t=app.comps.find(x=>x.id===f.to); return t?'<span class="fchip2" title="Click to edit protocol" data-act="edit-flow" data-comp="'+c.id+'" data-v="'+f.to+'">→ '+esc(t.name)+' <em>'+esc(f.label)+'</em><button class="x" aria-label="Remove flow" data-act="rm-flow" data-comp="'+c.id+'" data-v="'+f.to+'">×</button></span>':'';}).join('')+
+      '<span class="lh" draggable="true" data-drag="flow" data-comp="'+c.id+'" title="Drag onto another tier to draw a flow">⇢ Link</span></div></div>'; };
+  const lanes=[['DMZ','DMZ'],['App','Application zone'],['DB','Database zone']];
+  const cols=lanes.map(([z,l])=>{ const list=tiers.filter(c=>laneOf(c,env)===z);
+    return '<div class="lane"><div class="lh2"><b>'+l+'</b><small>'+(LCIDR[env][z]||'')+'</small></div>'+(list.map(card).join('')||'<div class="ph lone">No tier in this zone</div>')+'</div>'; }).join('');
+  return '<div class="mgrid">'+palAside('')+
+    '<section class="lanes">'+cols+'</section></div>';
+}
+let dnd=null;
+function afterMutate(){ keepScroll(render); }
+function keepScroll(fn){ const m=$('#main'), y=m?m.scrollTop:0, pl=$('#pal-list'), py=pl?pl.scrollTop:0; fn(); const m2=$('#main'); if(m2) m2.scrollTop=y; const p2=$('#pal-list'); if(p2) p2.scrollTop=py; }
+function attachCI(name,compId,from){
+  const a=curApp(), env=ui.env, comp=a.comps.find(x=>x.id===compId); if(!comp) return;
+  if(comp.items[env].includes(name)){ toast(name+' is already in '+comp.name+'.'); return; }
+  if(from){ const f=a.comps.find(x=>x.id===from); if(f) f.items[env]=f.items[env].filter(n=>n!==name); }
+  comp.items[env].push(name); ui.armed=null; afterMutate(); toast(name+(from?' moved to ':' attached to ')+comp.name+'.');
+}
+function linkTiers(from,to){
+  const a=curApp(); if(from===to) return;
+  if(a.flows.some(f=>f.from===from&&f.to===to)){ toast('That flow already exists.'); return; }
+  const tc=a.comps.find(x=>x.id===to); a.flows.push({from,to,label:PROTO[tc.tier]||'TCP'}); afterMutate(); toast('Flow added to '+tc.name+'. Set its protocol.'); openFlowDialog(from,to);
+}
+document.addEventListener('dragstart',e=>{ const t=e.target.closest&&e.target.closest('[data-drag]'); if(!t) return;
+  dnd={k:t.dataset.drag,v:t.dataset.v,from:t.dataset.from||'',comp:t.dataset.comp||''};
+  e.dataTransfer.setData('text/plain',JSON.stringify(dnd)); e.dataTransfer.effectAllowed='move'; t.classList.add('dragging'); document.body.classList.add('dnd-'+dnd.k); });
+document.addEventListener('dragend',()=>{ dnd=null; document.body.classList.remove('dnd-ci','dnd-flow'); $$('.dragging,.over').forEach(x=>x.classList.remove('dragging','over')); });
+document.addEventListener('dragover',e=>{ if(!dnd) return; const d=e.target.closest&&e.target.closest('[data-drop]'); if(!d) return;
+  const kind=d.dataset.drop; if(kind==='pal'&&!(dnd.k==='ci'&&dnd.from)) return; if(kind==='comp'&&dnd.k==='flow'&&dnd.comp===d.dataset.comp) return;
+  e.preventDefault(); e.dataTransfer.dropEffect='move'; $$('.over').forEach(x=>{ if(x!==d) x.classList.remove('over'); }); d.classList.add('over'); });
+document.addEventListener('dragleave',e=>{ const d=e.target.closest&&e.target.closest('[data-drop]'); if(d&&!d.contains(e.relatedTarget)) d.classList.remove('over'); });
+document.addEventListener('drop',e=>{ if(!dnd) return; const d=e.target.closest&&e.target.closest('[data-drop]'); if(!d) return; e.preventDefault();
+  const x=dnd; dnd=null; $$('.over').forEach(n=>n.classList.remove('over'));
+  if(d.dataset.drop==='comp'){ if(x.k==='ci') attachCI(x.v,d.dataset.comp,x.from); else if(x.k==='flow') linkTiers(x.comp,d.dataset.comp); }
+  else if(d.dataset.drop==='pal'&&x.k==='ci'&&x.from){ const a=curApp(), f=a.comps.find(c=>c.id===x.from); if(f){ f.items[ui.env]=f.items[ui.env].filter(n=>n!==x.v); afterMutate(); toast(x.v+' detached.'); } } });
+
+/* ---------- flow editor dialog ---------- */
+const PROTOS=['HTTPS','HTTP','TDS','SQLNet','AMQP','T3','TCP','UDP','gRPC','SSH','SFTP','LDAPS','SMTP','NFS','ICMP'];
+const splitLabel=l=>{ const m=/^(\S+)\s*(.*)$/.exec((l||'').trim()); return m?[m[1],m[2]]:['','']; };
+function openFlowDialog(from,to){
+  const a=curApp(), f=a.flows.find(x=>x.from===from&&x.to===to); if(!f) return;
+  const fc=a.comps.find(x=>x.id===from), tc=a.comps.find(x=>x.id===to), d=$('#dlg');
+  d.dataset.from=from; d.dataset.to=to; d.hidden=false;
+  d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-label="Edit flow"><h2>Edit flow</h2><p class="muted" style="margin:0 0 14px">'+esc(fc.name)+' → '+esc(tc.name)+'</p>'+
+    '<div class="frow" style="grid-template-columns:1fr"><label>Protocol<input class="inp" id="fl-proto" list="dl-proto" value="'+esc(f.label||'')+'" placeholder="HTTPS" autocomplete="off"></label></div>'+
+    '<datalist id="dl-proto">'+PROTOS.map(x=>'<option value="'+x+'"></option>').join('')+'</datalist>'+
+    '<div class="muted" style="margin:12px 0 18px">Pick one from the list or type your own.</div>'+
+    '<div class="dact"><button class="btn" data-act="flow-del">Delete flow</button><span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="flow-save">Save</button></div></div>';
+  setTimeout(()=>{ const i=$('#fl-proto'); if(i){ i.focus(); i.select(); } },30);
+}
+function closeDlg(){ const d=$('#dlg'); if(d){ d.hidden=true; d.innerHTML=''; } }
+function saveFlow(){
+  const d=$('#dlg'), a=curApp(), f=a.flows.find(x=>x.from===d.dataset.from&&x.to===d.dataset.to); if(!f){ closeDlg(); return; }
+  const pr=$('#fl-proto').value.trim();
+  if(!pr){ toast('Enter a protocol, for example HTTPS.'); $('#fl-proto').focus(); return; }
+  f.label=pr; closeDlg(); afterMutate(); toast('Flow updated: '+f.label);
+}
+function deleteFlow(){
+  const d=$('#dlg'), a=curApp(); a.flows=a.flows.filter(x=>!(x.from===d.dataset.from&&x.to===d.dataset.to)); closeDlg(); afterMutate(); toast('Flow deleted.');
+}
+/* ---------- add and remove tiers (map edit mode) ---------- */
+function openTierDialog(){
+  const d=$('#dlg'); d.dataset.mode='tier'; d.hidden=false;
+  d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-label="Add tier"><h2>Add tier</h2><p class="muted" style="margin:0 0 14px">Adds a box to '+esc(curApp().name)+'. Drag servers onto it and link it to other tiers afterwards.</p>'+
+    '<div class="frow"><label>Tier type<select class="inp" id="nt-type">'+TIERS.filter(t=>t!=='client').map(t=>'<option value="'+t+'">'+TL[t]+'</option>').join('')+'</select></label><label>Name<input class="inp" id="nt-name" placeholder="e.g. Payments API" autocomplete="off"></label></div>'+
+    '<div class="frow" style="margin-top:12px;grid-template-columns:1fr"><label>Technology<input class="inp" id="nt-tech" placeholder="e.g. Spring Boot 2.7" autocomplete="off"></label></div>'+
+    '<div class="dact" style="margin-top:18px"><span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="tier-save">Add tier</button></div></div>';
+  setTimeout(()=>{ const i=$('#nt-name'); if(i) i.focus(); },30);
+}
+function saveTier(){
+  const name=$('#nt-name').value.trim(); if(!name){ toast('Give the tier a name.'); $('#nt-name').focus(); return; }
+  const a=curApp(), c={id:'n'+Math.random().toString(36).slice(2,6),tier:$('#nt-type').value,name,tech:$('#nt-tech').value.trim()||'To be confirmed',items:{prod:[],dr:[]}};
+  a.comps.push(c); closeDlg(); afterMutate(); toast(name+' added. Drag servers onto it.');
+}
+function openRemoveTier(id){
+  const a=curApp(), c=a.comps.find(x=>x.id===id); if(!c) return;
+  const n=c.items.prod.length+c.items.dr.length, f=a.flows.filter(x=>x.from===id||x.to===id).length, d=$('#dlg'); d.dataset.mode='rm'; d.hidden=false;
+  d.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true" aria-label="Remove tier"><h2>Remove tier?</h2><p style="margin:8px 0 6px"><b>'+esc(c.name)+'</b> will be removed from '+esc(a.name)+'.</p><p class="muted" style="margin:0 0 18px">'+n+' server attachment'+(n===1?'':'s')+' and '+f+' flow'+(f===1?'':'s')+' will be unlinked. The servers themselves stay in the CMDB.</p>'+
+    '<div class="dact"><span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="tier-del" data-comp="'+id+'" style="background:#a4262c;border-color:#a4262c">Remove tier</button></div></div>';
+}
+function deleteTier(id){
+  const a=curApp(), c=a.comps.find(x=>x.id===id); if(!c) return;
+  a.comps=a.comps.filter(x=>x.id!==id); a.flows=a.flows.filter(f=>f.from!==id&&f.to!==id);
+  if(ui.sel==='c:'+id) ui.sel=null; closeDlg(); afterMutate(); toast(c.name+' removed.');
+}
+/* ---------- mapping ---------- */
+function viewMapping(){
+  const app=curApp(), env=ui.env, opt=(v,l,cur)=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`;
+  const board=mapBoard(app,env);
+  const bulk=ui.bulk;
+  return `<div class="ptitle"><h1>Mapping</h1><span class="sp"></span><button class="cbtn" data-act="open-arch" data-app="${app.id}" data-env="${env}">View Service Mapping</button></div>
+  <p class="lead">Drag a server or device from the list onto the tier it runs. Drag a chip to another tier to move it, or back onto the list to detach it. Drag a tier's <b>Link</b> handle onto another tier to draw the traffic flow between them.</p>
+  <div class="bar"><label>Application <select class="inp" data-bind="app">${state.apps.map(a=>opt(a.id,esc(a.name),ui.app)).join('')}</select></label>
+  <div class="seg" role="group" aria-label="Environment"><button data-act="env" data-v="prod" aria-pressed="${env==='prod'}">Production</button><button data-act="env" data-v="dr" aria-pressed="${env==='dr'}">DR site</button></div></div>
+  ${board}
+  <div class="panel" style="margin:16px 0"><h2>Add a tier</h2><div class="bar" style="margin:0"><select class="inp" id="nc-tier" aria-label="Tier">${TIERS.filter(t=>t!=='client').map(t=>`<option value="${t}">${TL[t]}</option>`).join('')}</select><input class="inp" id="nc-name" placeholder="Tier name, e.g. Payments API" style="flex:1;min-width:180px"><input class="inp" id="nc-tech" placeholder="Technology" style="flex:1;min-width:140px"><button class="btn primary" data-act="add-comp">Add tier</button></div></div>
+  <div class="panel"><h2>Bulk mapping from CSV</h2><p class="muted" style="margin-bottom:8px">One row per attachment. Servers must already exist in the CMDB. Tier is one of ${TIERS.filter(t=>t!=='client').join(', ')}.</p>
+  <textarea class="inp" id="bulk-csv" rows="6" spellcheck="false" aria-label="Bulk mapping CSV">application,tier,server,env
+Customer Web Portal,web,WEB-DMZ-03,prod
+Order Management Portal,web,UAT-WEB-09,dr
+Payments Gateway,api,PAY-API-03,prod
+Finance Reporting,db,BRN-DB-08,prod</textarea>
+  <div class="bar"><button class="btn primary" data-act="bulk">Validate and apply</button></div>
+  ${bulk?`<ul class="res">${bulk.map(b=>`<li>${pill(b.ok?'ok':'crit',b.ok?'Applied':'Skipped')} ${esc(b.text)}</li>`).join('')}</ul>`:''}</div>`;
+}
+function applyBulk(){
+  const rows=parseCsv($('#bulk-csv').value.trim()).slice(1), res=[];
+  rows.forEach(r=>{
+    const [an,tier,srv,env]=r.map(x=>(x||'').trim()), a=state.apps.find(x=>x.name.toLowerCase()===an.toLowerCase()), c=ci(srv);
+    if(!a) return res.push({ok:false,text:'Unknown application "'+an+'"'});
+    if(!TIERS.includes(tier)||tier==='client') return res.push({ok:false,text:'Unknown tier "'+tier+'" for '+srv});
+    if(!['prod','dr'].includes(env)) return res.push({ok:false,text:'Env must be prod or dr for '+srv});
+    if(!c) return res.push({ok:false,text:srv+' is not in the CMDB. Import it from Lansweeper first.'});
+    let comp=a.comps.find(x=>x.tier===tier);
+    if(!comp){ comp={id:'n'+Math.random().toString(36).slice(2,6),tier,name:TL[tier]+' (new)',tech:'To be confirmed',items:{prod:[],dr:[]}}; a.comps.push(comp); }
+    if(comp.items[env].includes(srv)) return res.push({ok:false,text:srv+' is already attached to '+a.name+' / '+comp.name});
+    comp.items[env].push(srv); res.push({ok:true,text:srv+' attached to '+a.name+' / '+comp.name+' ('+env+')'});
+  });
+  ui.bulk=res.length?res:[{ok:false,text:'No data rows found.'}]; render();
+}
+
+
+/* ---------- applications: create, edit, delete ---------- */
+const CRITS=['Critical','High','Medium','Low'], DCLS=['Public','Internal','Confidential','Restricted'], BTIERS=['Tier 1','Tier 2','Tier 3','Tier 4'];
+function emptyHTML(r){
+  const hasCI=state.cis.length>0;
+  return '<div class="emptyst"><h2>'+(hasCI?'Create your first application':'Start by importing your servers')+'</h2>'+
+   '<p>'+(hasCI?'An application groups the tiers (web, API, database, …) and servers that deliver one business service.':'Import a Lansweeper export to fill the CI inventory, then create an application and map its tiers to those servers.')+'</p>'+
+   '<div class="gap"><button class="btn primary" data-act="app-new">New application</button><a class="btn" href="#import">Lansweeper import</a></div></div>';
+}
+function openAppDialog(id){
+  const a=id?state.apps.find(x=>x.id===id):null, v=a||{name:'',service:'',owner:'',crit:'Medium',rto:'24 h',dataClass:'Internal',tier:'Tier 2'};
+  const sel=(idn,list,cur)=>'<select class="inp" id="'+idn+'">'+list.map(x=>'<option'+(x===cur?' selected':'')+'>'+x+'</option>').join('')+'</select>';
+  const svcs=[...new Set(state.apps.map(x=>x.service).filter(Boolean))].sort();
+  const d=$('#dlg'); d.dataset.mode='app'; d.dataset.app=a?a.id:''; d.hidden=false;
+  d.innerHTML='<div class="dlg" role="dialog" aria-modal="true" aria-label="'+(a?'Edit application':'New application')+'"><h2>'+(a?'Edit application':'New application')+'</h2>'+
+   '<div class="frow" style="margin-top:12px"><label>Name<input class="inp" id="ap-name" value="'+esc(v.name)+'" placeholder="e.g. Customer Web Portal" autocomplete="off"></label>'+
+   '<label>Business service<input class="inp" id="ap-service" list="dl-svcs" value="'+esc(v.service)+'" placeholder="e.g. Customer Services" autocomplete="off"></label></div>'+
+   '<datalist id="dl-svcs">'+svcs.map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist>'+
+   '<div class="frow" style="margin-top:12px"><label>Owner<input class="inp" id="ap-owner" value="'+esc(v.owner)+'" placeholder="Team or person" autocomplete="off"></label><label>Recovery time objective<input class="inp" id="ap-rto" value="'+esc(v.rto)+'" placeholder="e.g. 4 h" autocomplete="off"></label></div>'+
+   '<div class="frow" style="margin-top:12px"><label>Criticality'+sel('ap-crit',CRITS,v.crit)+'</label><label>Data classification'+sel('ap-dcls',DCLS,v.dataClass)+'</label></div>'+
+   '<div class="frow" style="margin-top:12px;grid-template-columns:1fr 1fr"><label>Business tier'+sel('ap-tier',BTIERS,v.tier)+'</label><span></span></div>'+
+   '<div class="dact" style="margin-top:18px">'+(a?'<button class="btn" data-act="app-del-ask" data-app="'+a.id+'" style="color:#a4262c;border-color:#a4262c">Delete…</button>':'')+'<span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="app-save">'+(a?'Save':'Create application')+'</button></div></div>';
+  setTimeout(()=>{ const i=$('#ap-name'); if(i){ i.focus(); i.select(); } },30);
+}
+function saveApp(){
+  const d=$('#dlg'), name=$('#ap-name').value.trim(); if(!name){ toast('Give the application a name.'); $('#ap-name').focus(); return; }
+  const dup=state.apps.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==d.dataset.app); if(dup){ toast('An application called "'+name+'" already exists.'); return; }
+  const f={name,service:$('#ap-service').value.trim()||'Other',owner:$('#ap-owner').value.trim()||'Unassigned',rto:$('#ap-rto').value.trim()||'—',crit:$('#ap-crit').value,dataClass:$('#ap-dcls').value,tier:$('#ap-tier').value};
+  let a=d.dataset.app&&state.apps.find(x=>x.id===d.dataset.app);
+  if(a) Object.assign(a,f);
+  else{
+    const n=state.apps.reduce((m,x)=>Math.max(m,parseInt(String(x.code||'').replace(/\D/g,''))||0),0)+1;
+    a=Object.assign({id:'a'+Math.random().toString(36).slice(2,7),code:'APP-'+String(n).padStart(4,'0'),state:'Discovered',attested:'',changes:{},
+      comps:[{id:'cl',tier:'client',name:'Users',tech:'Internet and intranet users',items:{prod:[],dr:[]}}],flows:[]},f);
+    state.apps.push(a); ui.app=a.id;
+  }
+  closeDlg(); render(); toast(d.dataset.app?'Application saved.':'Application created. Add tiers and servers on the Mapping page.');
+}
+function openDeleteApp(id){
+  const a=state.apps.find(x=>x.id===id); if(!a) return; const d=$('#dlg'); d.dataset.mode='appdel'; d.hidden=false;
+  d.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true" aria-label="Delete application"><h2>Delete application?</h2><p style="margin:8px 0 6px"><b>'+esc(a.name)+'</b> and its tiers and flows will be removed.</p><p class="muted" style="margin:0 0 18px">The servers stay in the CI inventory.</p>'+
+   '<div class="dact"><span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="app-del" data-app="'+id+'" style="background:#a4262c;border-color:#a4262c">Delete application</button></div></div>';
+}
+function deleteApp(id){
+  const a=state.apps.find(x=>x.id===id); if(!a) return;
+  state.apps=state.apps.filter(x=>x.id!==id); if(ui.app===id) ui.app=(state.apps[0]||{}).id||''; if(ui.scope===id) ui.scope='portfolio'; ui.sel=null;
+  closeDlg(); if(route()!=='applications'&&route()!=='settings') go('applications'); else render(); toast(a.name+' deleted.');
+}
+function clearDemo(){
+  state={cis:[],apps:[],nextId:1000,importLog:[],settings:state.settings,demo:false}; ui.app=''; ui.scope='portfolio'; ui.sel=null; ui.exp=new Set(); ui.pos={};
+  go('applications'); render(); toast('Sample data cleared. Import your servers from Lansweeper to begin.');
+}
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(state,null,1)],{type:'application/json'}), a=document.createElement('a');
+  a.href=URL.createObjectURL(blob); a.download='it-atlas-backup-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+function restoreJSON(file){
+  const fr=new FileReader(); fr.onload=()=>{ try{ const d=JSON.parse(String(fr.result)); if(!d||!Array.isArray(d.cis)||!Array.isArray(d.apps)) throw 0;
+    normalise(d); d.settings=Object.assign({},DEF_BRAND,d.settings||{}); state=d; ui.app=(state.apps[0]||{}).id||''; ui.scope='portfolio'; ui.sel=null; render(); toast('Backup restored: '+d.cis.length+' CIs, '+d.apps.length+' applications.'); }catch(e){ toast('That file is not an IT ATLAS backup.'); } };
+  fr.readAsText(file);
+}
+function normalise(d){ d.apps.forEach(a=>{ a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=d.importLog||[]; d.nextId=d.nextId||1000; }
+
+/* ---------- events ---------- */
+function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
+const acts={
+  'app-new':()=>openAppDialog(''), 'app-edit':t=>openAppDialog(t.dataset.app), 'app-save':saveApp, 'app-del-ask':t=>openDeleteApp(t.dataset.app), 'app-del':t=>deleteApp(t.dataset.app), 'demo-clear':clearDemo, 'data-export':exportJSON,
+  'tier-add':openTierDialog, 'tier-save':saveTier,
+  'tier-rm':t=>openRemoveTier(t.dataset.comp), 'tier-del':t=>deleteTier(t.dataset.comp),
+  'edit-flow':t=>openFlowDialog(t.dataset.comp,t.dataset.v),
+  'flow-save':saveFlow, 'flow-del':deleteFlow, 'dlg-close':closeDlg,
+  'dlg-back':(t,e)=>{ if(e.target===t) closeDlg(); },
+  'arm':t=>{ ui.armed=(ui.armed===t.dataset.v)?null:t.dataset.v; renderPal(); if(ui.armed) toast('Now click a tier to attach '+ui.armed+'.'); },
+  'drop-armed':t=>{ if(ui.armed) attachCI(ui.armed,t.dataset.comp,(inTier(curApp(),ui.env,ui.armed)||{}).id); },
+  'pal-k':t=>{ ui.pal.k=t.dataset.v; keepScroll(render); },
+  'logo-clear':()=>{ state.settings=Object.assign(brand(),{logo:''}); applyBrand(); render(); toast('Logo removed.'); },
+  'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND); applyBrand(); render(); toast('Branding reset.'); },
+  'inv-chip':t=>{ const v=t.dataset.v; if(ui.invF.has(v)) ui.invF.delete(v); else ui.invF.add(v); refreshInv(); },
+  'inv-clear':()=>{ ui.invF.clear(); refreshInv(); },
+  'inv-sort':t=>{ const k=t.dataset.v, o=ui.invSort; if(o.k===k) o.d=-o.d; else{ o.k=k; o.d=1; } refreshInv(); },
+  'app-chip':t=>{ const v=t.dataset.v; if(ui.appF.has(v)) ui.appF.delete(v); else ui.appF.add(v); refreshApps(); },
+  'app-clear':()=>{ ui.appF.clear(); refreshApps(); },
+  'app-sort':t=>{ const k=t.dataset.v, o=ui.appSort; if(o.k===k) o.d=-o.d; else{ o.k=k; o.d=1; } refreshApps(); },
+  'open-app':t=>openApp(t.dataset.app),
+  'tgl-svc':t=>{ const v=t.dataset.v; if(ui.shut.has(v)) ui.shut.delete(v); else ui.shut.add(v); renderAppList(); },
+  'open-portfolio':()=>{ ui.scope='portfolio'; ui.sel=null; go('map'); },
+  'open-arch':t=>{ ui.scope=t.dataset.app; ui.app=t.dataset.app; if(t.dataset.env) ui.env=t.dataset.env; ui.sel=null; go('map'); },
+  'open-ci-in':t=>{ const a=state.apps.find(x=>x.id===t.dataset.app); ui.scope=a.id; ui.app=a.id; ui.env=t.dataset.env; ui.exp.add(a.id+':'+t.dataset.comp); ui.detail='custom'; ui.sel='ci:'+t.dataset.v; ui.pendingPan=ui.sel; render(); },
+  'open-inv':t=>{ ui.inv.q=t.dataset.v; go('inventory'); },
+  'env':t=>{ ui.env=t.dataset.v; ui.sel=null; render(); },
+  'detail':t=>{ const app=curApp(), v=t.dataset.v; ui.detail=v; ui.exp=new Set(v==='comp'?[]:app.comps.filter(c=>c.tier!=='client').map(c=>app.id+':'+c.id)); ui.infra=v==='infra'; render(); },
+  'sel':t=>{ ui.sel=t.dataset.v; paint(); panTo(ui.sel); },
+  'zoom':t=>{ const c=$('#mc'), r=c.getBoundingClientRect(), v=t.dataset.v; if(v==='fit') fitView(true,true); else zoomAt(r.width/2,r.height/2,ui.view.k*(v==='in'?1.25:.8),true); },
+  'hint-off':()=>{ ui.hintOff=true; const h=$('#mhint'); if(h) h.remove(); },
+  'ci':t=>drawerCI(t.dataset.v),
+  'close':closeDrawer,
+  'clear-sel':()=>{ ui.sel=null; paint(); },
+  'copy-sql':()=>{ const ta=$('#sql-text'); ta.select(); (navigator.clipboard?navigator.clipboard.writeText(SQL):Promise.reject()).then(()=>toast('SQL copied.')).catch(()=>toast('Press Ctrl+C to copy the selected SQL.')); },
+  'edit-map':t=>{ ui.app=t.dataset.app; ui.bulk=null; go('mapping'); },
+  'go-mapping':()=>{ ui.bulk=null; go('mapping'); },
+  'imp-sample':()=>{ ui.imp.csv=buildSample(); ui.imp.res=null; render(); },
+  'imp-run':()=>{ ui.imp.csv=$('#imp-csv').value; ui.imp.res=analyze(ui.imp.csv); renderImpOut(); },
+  'imp-apply':applyImport,
+  'add-item':t=>{ const inp=$('#add-'+t.dataset.comp), v=inp.value.trim(), c=ci(v)||state.cis.find(x=>x.name.toLowerCase()===v.toLowerCase());
+    if(!c){ toast(v?'"'+v+'" is not in the CMDB. Import it from Lansweeper first.':'Type or pick a CI name first.'); return; }
+    const comp=curApp().comps.find(x=>x.id===t.dataset.comp);
+    if(comp.items[ui.env].includes(c.name)){ toast(c.name+' is already attached.'); return; }
+    comp.items[ui.env].push(c.name); render(); toast(c.name+' attached.'); },
+  'rm-item':t=>{ const comp=curApp().comps.find(x=>x.id===t.dataset.comp); comp.items[ui.env]=comp.items[ui.env].filter(n=>n!==t.dataset.v); render(); },
+  'add-flow':t=>{ const to=$('#flow-'+t.dataset.comp).value; if(!to){ toast('Pick a target tier first.'); return; }
+    const a=curApp(), tc=a.comps.find(x=>x.id===to); a.flows.push({from:t.dataset.comp,to,label:PROTO[tc.tier]||'TCP'}); render(); },
+  'rm-flow':t=>{ const a=curApp(); a.flows=a.flows.filter(f=>!(f.from===t.dataset.comp&&f.to===t.dataset.v)); render(); },
+  'add-comp':()=>{ const name=$('#nc-name').value.trim(); if(!name){ toast('Give the tier a name.'); return; }
+    curApp().comps.push({id:'n'+Math.random().toString(36).slice(2,6),tier:$('#nc-tier').value,name,tech:$('#nc-tech').value.trim()||'To be confirmed',items:{prod:[],dr:[]}}); render(); },
+  'rm-comp':t=>{ const a=curApp(); a.comps=a.comps.filter(c=>c.id!==t.dataset.comp); a.flows=a.flows.filter(f=>f.from!==t.dataset.comp&&f.to!==t.dataset.comp); render(); },
+  'bulk':applyBulk,
+};
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]'); if(!t) return;
+  const fn=acts[t.dataset.act]; if(fn) fn(t,e);
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ closeDrawer(); closeDlg(); }
+  if(e.key==='Enter'&&/^ap-(name|service|owner|rto)$/.test(e.target.id||'')){ e.preventDefault(); saveApp(); }
+  if(e.key==='Enter'&&(e.target.id==='fl-proto')){ e.preventDefault(); saveFlow(); }
+  if(e.key==='Enter'&&/^nt-(name|tech)$/.test(e.target.id||'')){ e.preventDefault(); saveTier(); }
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role="button"][data-act],tr[data-act]')){ e.preventDefault(); e.target.click(); }
+});
+const binds={
+  'app-group':t=>{ ui.appGroup=t.checked; render(); },
+  'scope':t=>{ ui.scope=t.value; if(t.value!=='portfolio') ui.app=t.value; ui.sel=null; render(); },
+  'app':t=>{ ui.app=t.value; ui.sel=null; ui.bulk=null; render(); },
+  'overlay':t=>{ ui.overlay=t.value; paint(); },
+  'inv-h':t=>{ ui.inv.h=t.value; renderInvTable(); },
+  'inv-unm':t=>{ ui.inv.unm=t.checked; renderInvTable(); }
+};
+document.addEventListener('input',e=>{ if(e.target.id==='pal-q'){ ui.pal.q=e.target.value; renderPal(); return; }  if(e.target.id==='set-name'){ state.settings=Object.assign(brand(),{name:e.target.value.trim()||DEF_BRAND.name}); applyBrand(); return; }  if(e.target.id==='inv-q'){ ui.inv.q=e.target.value; renderInvTable(); } if(e.target.id==='app-q'){ ui.appq=e.target.value; renderAppList(); } });
+document.addEventListener('change',e=>{
+  const t=e.target, b=t.dataset&&t.dataset.bind; if(b&&binds[b]) binds[b](t);
+  if(t.dataset&&t.dataset.stype){ const id=t.dataset.stype, inp=$('#'+id); ui.stype[id]=t.value; inp.setAttribute('list','dl-'+t.value); inp.placeholder=PH[t.value]||'Search'; inp.focus(); if(id==='inv-q') renderInvTable(); if(id==='app-q') renderAppList(); return; }
+  if(t.id==='restore-file'&&t.files[0]){ restoreJSON(t.files[0]); t.value=''; return; }
+  if(t.id==='set-logo'){ setLogo(t.files[0]); t.value=''; return; }
+  if(t.id==='msearch'){ doSearch(t.value); t.value=''; return; }
+  if(t.id==='imp-file'&&t.files[0]){ const fr=new FileReader(); fr.onload=()=>{ ui.imp.csv=String(fr.result); ui.imp.res=analyze(ui.imp.csv); render(); }; fr.readAsText(t.files[0]); }
+});
+
+/* ---------- boot ---------- */
+function boot(d){
+  if(d&&Array.isArray(d.cis)&&Array.isArray(d.apps)) state=d; else { state=seed(); state.demo=true; }
+  state.settings=Object.assign({},DEF_BRAND,state.settings||{});
+  normalise(state);
+  ui.app=(state.apps[0]||{}).id||'';
+  Store.last=JSON.stringify(state);
+  window.addEventListener('hashchange',render);
+  render();
+  if(!d&&!Store.blocked) Store.touch();
+}
+Store.init(boot);
+</script>
+</body>
+</html>

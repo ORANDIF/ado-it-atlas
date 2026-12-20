@@ -1,0 +1,20 @@
+{
+  "name": "it-atlas",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "lib": "lib"
+  },
+  "scripts": {
+    "package": "tfx extension create --manifest-globs vss-extension.json --output-path dist"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "tfx-cli": "^0.24.2",
+    "vss-web-extension-sdk": "^5.141.0"
+  },
+  "private": true
+}
