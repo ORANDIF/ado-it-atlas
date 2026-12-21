@@ -202,17 +202,17 @@ const DEFAULT_LOGO='../images/logo.png';
 function brandInner(b){ return '<span class="blogo"><img src="'+(b.logo?esc(safeLogo(b.logo)):DEFAULT_LOGO)+'" alt=""></span><b>'+esc(b.name)+'</b>'; }
 function applyBrand(){ const b=brand(); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
 function viewSettings(){
-  const b=brand();
-  return '<div class="ptitle"><h1>Settings</h1></div><p class="lead">Name and logo shown in the navigation, the browser tab title and the breadcrumbs.</p>'+
+  const b=brand(), tab=ui.setTab==='data'?'data':'brand';
+  const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+  if(tab==='brand') return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Name and logo shown in the navigation, the browser tab title and the breadcrumbs.</p>'+
   '<div class="setcard"><h2>Application branding</h2>'+
   '<div class="setrow"><label for="set-name">Application name</label><div><input class="inp" id="set-name" maxlength="40" value="'+esc(b.name)+'" aria-label="Application name"><div class="muted hlp">Up to 40 characters. Changes apply immediately.</div></div></div>'+
   '<div class="setrow"><label>Logo</label><div><div class="gap"><label class="btn" for="set-logo">Upload logo</label><input type="file" id="set-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>'+(b.logo?'<button class="btn" data-act="logo-clear">Remove logo</button>':'')+'</div><div class="muted hlp">PNG, JPG, SVG or WebP. It is scaled down to fit the navigation and shown directly in the navigation at 30 px high with no frame.</div></div></div>'+
   '<div class="setrow"><label>Preview</label><div><div class="brandprev"><div class="brand" id="brand-prev">'+brandInner(b)+'</div></div></div></div>'+
   '<div class="bar" style="margin:14px 0 0"><button class="btn" data-act="brand-reset">Reset to default</button></div></div>'+
-  '<div class="setcard" style="margin-top:18px"><h2>Application fields</h2><p class="muted" style="margin:0 0 12px">Add your own columns to applications, for example Cost centre or Vendor. They appear in the application form, the list, the details panel and the import template.</p>'+
-  (appFields().length?'<div class="list">'+appFields().map(f=>'<div class="row"><span><b>'+esc(f.label)+'</b></span><button class="btn sm" data-act="field-rm-ask" data-v="'+esc(f.key)+'">Remove</button></div>').join('')+'</div>':'<div class="muted" style="margin-bottom:10px">No extra fields yet.</div>')+
-  '<div class="gap" style="margin-top:12px"><input class="inp" id="new-field" maxlength="30" placeholder="Field name, e.g. Cost centre" autocomplete="off" aria-label="New field name"><button class="btn" data-act="field-add">Add field</button></div></div>'+
-  '<div class="setcard" style="margin-top:18px"><h2>Data</h2><p class="muted" style="margin:0 0 12px">Everything is stored in this Azure DevOps collection (Extension Data Service) and shared with everyone who can open IT ATLAS. <span id="savestat" class="stbar"></span></p>'+
+  '';
+  return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Where your data lives, backup and restore, and sample data.</p>'+
+  '<div class="setcard"><h2>Data</h2><p class="muted" style="margin:0 0 12px">Everything is stored in this Azure DevOps collection (Extension Data Service) and shared with everyone who can open IT ATLAS. <span id="savestat" class="stbar"></span></p>'+
   '<div class="gap"><button class="btn" data-act="data-export">Download backup (JSON)</button><label class="btn" for="restore-file">Restore from backup</label><input type="file" id="restore-file" accept=".json,application/json" hidden>'+'</div></div>'+
   '<div class="setcard" style="margin-top:18px"><h2>Sample data</h2><p class="muted" style="margin:0 0 12px">'+(state.demo
     ?'You are looking at <b>sample data</b>. '+(state.stash?'Your own data is kept safe and comes back when you hide the sample data. Changes you make while sample data is shown are not kept.':'Clearing it starts you with an empty CMDB.')
@@ -1248,27 +1248,6 @@ const STD_HEADERS=new Set(STD_COLS.flatMap(c=>c[2]));
 const normHeader=h=>String(h||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const appFields=()=>(state.settings&&Array.isArray(state.settings.appFields))?state.settings.appFields:[];
 const fieldVal=(a,k)=>(a.custom&&typeof a.custom[k]==='string')?a.custom[k]:'';
-function addField(label){
-  label=String(label||'').trim().slice(0,30); if(!normHeader(label)) return 'Give the field a name using letters or numbers.';
-  const list=appFields(); if(list.length>=MAX_FIELDS) return 'You can have up to '+MAX_FIELDS+' extra fields.';
-  if(list.some(f=>normHeader(f.label)===normHeader(label))||STD_HEADERS.has(normHeader(label))) return '"'+label+'" is already a field.';
-  const base=label.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,24)||'field'; let key=base, i=2;
-  while(list.some(f=>f.key===key)) key=base+'_'+(i++);
-  state.settings=Object.assign(brand(),{appFields:[...list,{key,label}]});
-  return '';
-}
-function openRemoveField(key){
-  const f=appFields().find(x=>x.key===key); if(!f) return;
-  const n=state.apps.filter(a=>fieldVal(a,key)).length, d=$('#dlg'); d.dataset.mode='fld'; d.hidden=false;
-  d.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true" aria-label="Remove field"><h2>Remove field?</h2><p style="margin:8px 0 6px"><b>'+esc(f.label)+'</b> will be removed from every application.</p><p class="muted" style="margin:0 0 18px">'+n+' application'+(n===1?' has a value':'s have values')+' for it. Those values will be deleted.</p>'+
-   '<div class="dact"><span class="sp"></span><button class="btn" data-act="dlg-close">Cancel</button><button class="btn primary" data-act="field-rm" data-v="'+esc(key)+'" style="background:#a4262c;border-color:#a4262c">Remove field</button></div></div>';
-}
-function removeField(key){
-  state.settings=Object.assign(brand(),{appFields:appFields().filter(f=>f.key!==key)});
-  if(ui.appSort.k==='cf:'+key) ui.appSort={k:'name',d:1};
-  [state.apps,(state.stash&&state.stash.apps)||[]].forEach(l=>l.forEach(a=>{ if(a.custom) delete a.custom[key]; }));
-  closeDlg(); render(); toast('Field removed.');
-}
 function makeApp(f){
   const n=state.apps.reduce((m,x)=>Math.max(m,parseInt(String(x.code||'').replace(/\D/g,''))||0),0)+1; let id;
   do{ id='a'+Math.random().toString(36).slice(2,7); }while(state.apps.some(x=>x.id===id));
@@ -1328,7 +1307,7 @@ function viewAppImport(){
   <div class="drop"><button class="btn primary" data-act="aimp-template">Download template</button><button class="btn" data-act="aimp-export">Download current applications</button><label class="btn" for="aimp-file">Choose CSV file</label><input type="file" id="aimp-file" accept=".csv,.txt" hidden><span class="muted">The template has one example row: delete it before importing. Criticality is ${CRITS.join(', ')}. Business tier is ${BTIERS.join(', ')}.</span></div>
   <div class="bar" style="margin:14px 0 6px"><b>File contents</b><span class="muted">Editable. Columns: <span class="mono">${esc(appHeaders().join(', '))}</span></span></div>
   <textarea class="inp" id="aimp-csv" rows="8" spellcheck="false" aria-label="CSV contents">${esc(ui.aimp.csv)}</textarea>
-  <div class="bar"><button class="btn primary" data-act="aimp-run">Validate and preview</button><span class="muted">Need more columns? Add them as fields in <a href="#settings">Settings</a>, or include them here and add them after validating.</span></div>
+  <div class="bar"><button class="btn primary" data-act="aimp-run">Validate and preview</button><span class="muted">Columns that are not recognised are ignored.</span></div>
   <div id="aimp-out"></div>`;
 }
 function renderAppImpOut(){
@@ -1336,7 +1315,7 @@ function renderAppImpOut(){
   if(!r){ o.innerHTML=''; return; }
   if(r.error){ o.innerHTML=`<div class="banner" style="border-color:var(--crit);background:var(--crit-soft)"><div><b>Cannot read this file.</b> ${esc(r.error)}</div></div>`; return; }
   const n=a=>r.list.filter(x=>x.action===a).length, shown=r.list.filter(x=>x.action!=='unchanged'), badge={new:'ok',changed:'info',rejected:'crit',unchanged:'mute'};
-  const extra=r.extra.length?`<div class="panel" style="margin:12px 0"><b>Columns not recognised</b><p class="muted" style="margin:6px 0 8px">These columns are ignored unless you add them as application fields.</p>${r.extra.map((x,i)=>`<label style="display:block;margin:4px 0"><input type="checkbox" data-aimp-extra="${i}" checked> ${esc(x.label)}</label>`).join('')}<div class="bar" style="margin-top:8px"><button class="btn" data-act="aimp-addfields">Add selected as fields and re-check</button></div></div>`:'';
+  const extra=r.extra.length?`<div class="panel" style="margin:12px 0"><b>Columns not recognised</b><p class="muted" style="margin:6px 0 0">These columns are ignored: ${r.extra.map(x=>esc(x.label)).join(', ')}.</p></div>`:'';
   o.innerHTML=`<div class="tiles" style="margin-top:6px"><div class="tile"><b>${n('new')}</b><span>New applications</span></div><div class="tile"><b>${n('changed')}</b><span>Changed</span></div><div class="tile"><b>${n('unchanged')}</b><span>Unchanged</span></div><div class="tile ${n('rejected')?'c':''}"><b>${n('rejected')}</b><span>Rejected rows</span></div></div>${extra}
   <div class="tblwrap"><table><thead><tr><th>Line</th><th>Application</th><th>Action</th><th>Detail</th></tr></thead><tbody>${shown.map(x=>`<tr><td class="num">${x.line}</td><td>${esc(x.row.f.name||'(blank)')}</td><td>${pill(badge[x.action],x.action[0].toUpperCase()+x.action.slice(1))}</td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nothing to change.</td></tr>'}</tbody></table></div>
   <div class="bar"><span class="sp"></span><button class="btn primary" data-act="aimp-apply" ${n('new')+n('changed')===0||state.demo?'disabled':''}>Apply to applications</button></div>`;
@@ -1362,16 +1341,12 @@ function applyAppImport(){
 function go(r){ if(location.hash==='#'+r) render(); else location.hash=r; }
 const acts={
   'app-new':()=>openAppDialog(''), 'app-edit':t=>openAppDialog(t.dataset.app), 'app-save':saveApp, 'app-del-ask':t=>openDeleteApp(t.dataset.app), 'app-del':t=>deleteApp(t.dataset.app), 'demo-clear':clearDemo, 'demo-show':showDemo,
-  'field-add':()=>{ const i=$('#new-field'), err=addField(i&&i.value); if(err){ toast(err); return; } render(); toast('Field added.'); },
-  'field-rm-ask':t=>openRemoveField(t.dataset.v), 'field-rm':t=>removeField(t.dataset.v),
+  'set-tab':t=>{ ui.setTab=t.dataset.v; render(); },
   'aimp-template':()=>downloadText('applications-template.csv',appTemplate()),
   'aimp-export':()=>downloadText('applications-'+new Date().toISOString().slice(0,10)+'.csv',appExportCsv()),
   'aimp-run':()=>{ ui.aimp.csv=$('#aimp-csv').value; ui.aimp.res=analyzeApps(ui.aimp.csv); renderAppImpOut(); },
   'aimp-apply':applyAppImport,
-  'aimp-addfields':()=>{ const r=ui.aimp.res; if(!r||!r.extra) return; ui.aimp.csv=$('#aimp-csv').value;
-    const pick=$$('[data-aimp-extra]').filter(c=>c.checked).map(c=>r.extra[+c.dataset.aimpExtra]); if(!pick.length){ toast('Tick at least one column.'); return; }
-    for(const x of pick){ const err=addField(x.label); if(err){ toast(err); break; } }
-    ui.aimp.res=analyzeApps(ui.aimp.csv); render(); }, 'data-export':exportJSON, 'restore-apply':applyRestore, 'restore-cancel':()=>{ pendingRestore=null; closeDlg(); },
+  'data-export':exportJSON, 'restore-apply':applyRestore, 'restore-cancel':()=>{ pendingRestore=null; closeDlg(); },
   'tier-add':openTierDialog, 'tier-save':saveTier,
   'tier-rm':t=>openRemoveTier(t.dataset.comp), 'tier-del':t=>deleteTier(t.dataset.comp),
   'edit-flow':t=>openFlowDialog(t.dataset.comp,t.dataset.v),
@@ -1430,7 +1405,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeDrawer(); closeDlg(); }
   if(e.key==='Enter'&&/^ap-(name|service|owner|rto)$/.test(e.target.id||'')){ e.preventDefault(); saveApp(); }
   if(e.key==='Enter'&&(e.target.id==='fl-proto')){ e.preventDefault(); saveFlow(); }
-  if(e.key==='Enter'&&e.target.id==='new-field'){ e.preventDefault(); acts['field-add'](); }
+  
   if(e.key==='Enter'&&/^nt-(name|tech)$/.test(e.target.id||'')){ e.preventDefault(); saveTier(); }
   if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role="button"][data-act],tr[data-act]')){ e.preventDefault(); e.target.click(); }
 });
