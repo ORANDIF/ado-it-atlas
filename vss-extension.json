@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "it-atlas",
   "publisher": "ORANDIF",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "name": "IT ATLAS",
   "description": "A lightweight CMDB for Azure DevOps. Import servers and devices from Lansweeper, map them to applications and tiers, and explore the architecture, dependencies and lifecycle risk in one place.",
   "public": false,
@@ -48,7 +48,10 @@
       "addressable": true
     }
   ],
-  "scopes": [],
+  "scopes": [
+    "vso.identity",
+    "vso.project"
+  ],
   "contributions": [
     {
       "id": "it-atlas-hub-group",

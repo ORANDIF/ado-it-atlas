@@ -202,6 +202,20 @@ const safeLogo=v=>(typeof v==='string'&&v.length<=400000&&LOGO_RE.test(v))?v:'';
 const brand=()=>{ const b=Object.assign({},DEF_BRAND,(state&&state.settings)||{}); b.logo=safeLogo(b.logo); b.theme=THEME_RE.test(b.theme)?b.theme.toLowerCase():DEF_BRAND.theme; b.name=String(b.name==null?DEF_BRAND.name:b.name).slice(0,40); return b; };
 const DEFAULT_LOGO='../images/logo.png';
 function brandInner(b){ return '<span class="blogo"><img src="'+(b.logo?esc(safeLogo(b.logo)):DEFAULT_LOGO)+'" alt=""></span><b>'+esc(b.name)+'</b>'; }
+function addAccess(x){
+  const l=accessList(); if(l.some(y=>y.t===x.t&&y.k.toLowerCase()===x.k.toLowerCase())){ toast('Already on the list.'); return; } if(l.length>=50){ toast('The list is limited to 50 entries.'); return; }
+  const u=window.VSS?me():null, add=[x]; if(!l.length&&u&&u[0]&&!(x.t==='u'&&u.includes(x.k.toLowerCase()))) add.unshift({t:'u',n:(ctx()&&ctx().user&&ctx().user.name)||u[0],k:u[0]});
+  state.settings=Object.assign(brand(),{access:[...l,...add]}); accessState=null; render(); toast('Added.'); }
+let accTimer=null;
+async function accSearch(q){
+  const box=$('#acc-res'); if(!box) return; q=q.trim(); if(q.length<2){ box.innerHTML=''; ui.accRes=[]; return; }
+  box.innerHTML='<div class="muted hlp">Searching…</div>'; const out=[]; let err='';
+  try{ if(!teamsCache) teamsCache=(await api('_apis/projects/'+ctx().project.id+'/teams?$top=200&api-version=6.0')).value||[];
+    teamsCache.filter(t=>String(t.name).toLowerCase().includes(q.toLowerCase())).slice(0,8).forEach(t=>out.push({t:'t',n:String(t.name),k:String(t.id)})); }catch(e){ err='Could not load teams.'; }
+  try{ const rs=await api('_apis/IdentityPicker/Identities?api-version=5.0-preview.1',{method:'POST',body:JSON.stringify({query:q,identityTypes:['user'],operationScopes:['ims','source'],options:{MinResults:5,MaxResults:12},properties:['DisplayName','Mail','SamAccountName']})});
+    (((rs.results||[])[0]||{}).identities||[]).filter(i=>String(i.entityType||'user').toLowerCase()==='user').slice(0,10).forEach(i=>{ const k=String(i.mail||i.samAccountName||i.displayName||'').toLowerCase(); if(k) out.push({t:'u',n:String(i.displayName||i.mail||k),k}); }); }catch(e){ err=(err?err+' ':'')+'Could not search people.'; }
+  if($('#acc-q')&&$('#acc-q').value.trim()!==q) return;
+  ui.accRes=out; box.innerHTML=out.map((x,i)=>'<button class="accopt" data-act="acc-pick" data-v="'+i+'"><span class="pill">'+(x.t==='t'?'Team':'Person')+'</span> <b>'+esc(x.n)+'</b>'+(x.t==='u'?' <span class="muted">'+esc(x.k)+'</span>':'')+'</button>').join('')+(err?'<div class="muted hlp">'+esc(err)+' You can still add by email below.</div>':'')+(!out.length&&!err?'<div class="muted hlp">No match.</div>':''); }
 function applyTheme(hex){ const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)), mx=(v,t,k)=>Math.round(v+(t-v)*k), lum=(.299*c[0]+.587*c[1]+.114*c[2])/255, st=document.documentElement.style, ink=lum>.62?'#201f1e':'#ffffff';
   st.setProperty('--accent',hex); st.setProperty('--accent-soft','rgb('+c.map(v=>mx(v,255,.9)).join(',')+')'); st.setProperty('--accent-ink',ink); st.setProperty('--bar',hex); st.setProperty('--bar-ink',ink); }
 function applyBrand(){ const b=brand(); applyTheme(b.theme); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
@@ -209,10 +223,11 @@ function viewSettings(){
   const b=brand(), tab=ui.setTab==='data'?'data':ui.setTab==='access'?'access':'brand';
   const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['access','Access'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
   if(tab==='access'){ const l=accessList(), u=window.VSS?me():null; return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Who can open IT ATLAS settings and Lansweeper import.</p>'+
-    '<div class="setcard"><h2>Allowed people</h2><p class="muted" style="margin:0 0 12px">These pages sit under Project settings, so project administrators already reach them. Add people here to limit access to those named below. Leave the list empty to allow everyone who can open Project settings.</p>'+
-    (l.length?'<div class="list">'+l.map((x,i)=>'<div class="row"><span><b>'+esc(x)+'</b></span><button class="btn sm" data-act="acc-rm" data-v="'+i+'">Remove</button></div>').join('')+'</div>':'<div class="muted" style="margin:0 0 8px">No one is listed, so access is not limited.</div>')+
-    '<div class="gap" style="margin-top:12px"><input class="inp" id="acc-new" maxlength="120" placeholder="Email or sign-in name, e.g. name@company.com" autocomplete="off" aria-label="Email or sign-in name" style="width:320px"><button class="btn" data-act="acc-add">Add person</button></div>'+
-    '<p class="muted hlp" style="margin-top:10px">Adding the first person also adds you'+(u&&u[0]?' ('+esc(u[0])+')':'')+' so you are not locked out. This limits who can open these pages in IT ATLAS. It is not a server-side permission, so keep sensitive data out of the application.</p></div>'; }
+    '<div class="setcard"><h2>Allowed people and teams</h2><p class="muted" style="margin:0 0 12px">These pages sit under Project settings, so project administrators already reach them. Add people or teams to limit access to those named below. Leave the list empty to allow everyone who can open Project settings.</p>'+
+    (l.length?'<div class="list">'+l.map((x,i)=>'<div class="row"><span><span class="pill">'+(x.t==='t'?'Team':'Person')+'</span> <b>'+esc(x.n)+'</b>'+(x.t==='u'&&x.k!==x.n.toLowerCase()?' <span class="muted">'+esc(x.k)+'</span>':'')+'</span><button class="btn sm" data-act="acc-rm" data-v="'+i+'">Remove</button></div>').join('')+'</div>':'<div class="muted" style="margin:0 0 8px">No one is listed, so access is not limited.</div>')+
+    '<h3 style="margin:16px 0 6px;font-size:14px">Search people and teams</h3><input class="inp" id="acc-q" maxlength="60" placeholder="Type a name or team (at least 2 letters)" autocomplete="off" aria-label="Search people and teams" style="width:340px"><div id="acc-res" class="accres"></div>'+
+    '<h3 style="margin:16px 0 6px;font-size:14px">Or add by email</h3><div class="gap"><input class="inp" id="acc-new" maxlength="120" placeholder="name@company.com" autocomplete="off" aria-label="Email or sign-in name" style="width:340px"><button class="btn" data-act="acc-add">Add person</button></div>'+
+    '<p class="muted hlp" style="margin-top:10px">Adding the first entry also adds you'+(u&&u[0]?' ('+esc(u[0])+')':'')+' so you are not locked out. This limits who can open these pages in IT ATLAS. It is not a server-side permission, so keep sensitive data out of the application.</p></div>'; }
   if(tab==='brand') return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Name and logo shown in the navigation, the browser tab title and the breadcrumbs.</p>'+
   '<div class="setcard"><h2>Application branding</h2>'+
   '<div class="setrow"><label for="set-name">Application name</label><div><input class="inp" id="set-name" maxlength="40" value="'+esc(b.name)+'" aria-label="Application name"><div class="muted hlp">Up to 40 characters. Changes apply immediately.</div></div></div>'+
@@ -248,8 +263,21 @@ const PAGE=document.documentElement.dataset.page||'';
 const ROUTES=PAGE?[PAGE]:['map','applications','inventory','appimport','mapping'];
 const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map'; };
 const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName,u.name].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
-const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.filter(x=>typeof x==='string'&&x):[]; };
-const hasAccess=()=>{ const l=accessList(); if(!l.length||!window.VSS) return true; const u=me(); return !!u&&l.some(x=>u.includes(x.toLowerCase())); };
+const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:x.toLowerCase().slice(0,120)}; } if(x&&typeof x==='object'&&(x.t==='u'||x.t==='t')&&typeof x.n==='string'&&x.n&&typeof x.k==='string'&&x.k) return {t:x.t,n:x.n.slice(0,120),k:x.k.slice(0,120)}; return null; };
+const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.map(normAcc).filter(Boolean):[]; };
+const ctx=()=>{ try{ return window.VSS&&VSS.getWebContext?VSS.getWebContext():null; }catch(e){ return null; } };
+async function api(path,opts){ const c=ctx(); if(!c||!c.collection) throw new Error('no context'); const t=await VSS.getAccessToken(); const base=String(c.collection.uri).replace(/\/?$/,'/');
+  const res=await fetch(base+path,Object.assign({headers:{'Authorization':'Bearer '+t.token,'Content-Type':'application/json','Accept':'application/json'}},opts||{})); if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); }
+let accessState=null, accessErr=false, teamsCache=null;
+async function checkAccess(){
+  const l=accessList(); accessErr=false; if(!l.length||!window.VSS){ accessState=true; return; }
+  const u=me()||[], c=ctx(), uid=c&&c.user&&c.user.id;
+  if(l.some(x=>x.t==='u'&&(u.includes(x.k.toLowerCase())||u.includes(x.n.toLowerCase())))){ accessState=true; return; }
+  for(const t of l.filter(x=>x.t==='t')){
+    try{ const rs=await api('_apis/projects/'+c.project.id+'/teams/'+encodeURIComponent(t.k)+'/members?$top=1000&api-version=6.0');
+      if((rs.value||[]).some(m=>m.identity&&(m.identity.id===uid||u.includes(String(m.identity.uniqueName||'').toLowerCase())))){ accessState=true; return; } }catch(e){ accessErr=true; }
+  }
+  accessState=false; }
 function rail(){
   if(PAGE){ document.body.classList.add('solo'); return; }
   const r=route(); setTimeout(applyBrand,0);
@@ -264,7 +292,8 @@ function render(){
   applyBrand(); rail(); closeDrawer(); buildDatalists();
   const r=route(), m=$('#main');
   m.className=r==='map'?'mapmode':'ado';
-  if(PAGE&&!hasAccess()){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you under IT ATLAS settings, Access.</p>'; return; }
+  if(PAGE&&accessState===null){ m.innerHTML='<p class="lead" style="margin-top:20px">Checking access…</p>'; checkAccess().then(()=>render()); return; }
+  if(PAGE&&!accessState){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you (or your team) under IT ATLAS settings, Access.</p>'+(accessErr?'<p class="muted">Team membership could not be checked, so access was denied.</p>':''); return; }
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
   m.innerHTML=(r==='map'||r==='applications'||PAGE?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings})[r]();
@@ -1210,7 +1239,7 @@ function validateState(d){
   }
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
-    if(d.settings.access!==undefined&&(!Array.isArray(d.settings.access)||d.settings.access.length>50||!d.settings.access.every(x=>typeof x==='string'&&x.length>0&&x.length<=120))) return 'Invalid access list.';
+    if(d.settings.access!==undefined&&(!Array.isArray(d.settings.access)||d.settings.access.length>50||!d.settings.access.every(x=>normAcc(x)))) return 'Invalid access list.';
     if(d.settings.theme!==undefined&&!THEME_RE.test(String(d.settings.theme))) return 'Invalid theme colour.';
     if(d.settings.logo&&!safeLogo(d.settings.logo)) return 'Invalid logo (must be a PNG, JPEG or WebP data URL).';
   }
@@ -1375,11 +1404,9 @@ const acts={
   'drop-armed':t=>{ if(ui.armed) attachCI(ui.armed,t.dataset.comp,(inTier(curApp(),ui.env,ui.armed)||{}).id); },
   'pal-k':t=>{ ui.pal.k=t.dataset.v; keepScroll(render); },
   'logo-clear':()=>{ state.settings=Object.assign(brand(),{logo:''}); applyBrand(); render(); toast('Logo removed.'); },
-  'acc-add':()=>{ const i=$('#acc-new'), v=String(i&&i.value||'').trim().slice(0,120); if(!v){ toast('Enter an email or sign-in name.'); return; }
-    const l=accessList(); if(l.some(x=>x.toLowerCase()===v.toLowerCase())){ toast('Already on the list.'); return; } if(l.length>=50){ toast('The list is limited to 50 people.'); return; }
-    const u=window.VSS?me():null, add=[v]; if(!l.length&&u&&u[0]&&u[0]!==v.toLowerCase()) add.unshift(u[0]);
-    state.settings=Object.assign(brand(),{access:[...l,...add]}); render(); toast('Person added.'); },
-  'acc-rm':t=>{ const l=accessList().slice(); l.splice(+t.dataset.v,1); state.settings=Object.assign(brand(),{access:l}); render(); toast(l.length?'Person removed.':'List is empty, so access is not limited.'); },
+  'acc-add':()=>{ const i=$('#acc-new'), v=String(i&&i.value||'').trim().slice(0,120); if(!v){ toast('Enter an email or sign-in name.'); return; } addAccess({t:'u',n:v,k:v.toLowerCase()}); },
+  'acc-pick':t=>{ const x=(ui.accRes||[])[+t.dataset.v]; if(x) addAccess(x); },
+  'acc-rm':t=>{ const l=accessList().slice(); l.splice(+t.dataset.v,1); state.settings=Object.assign(brand(),{access:l}); accessState=null; render(); toast(l.length?'Removed.':'List is empty, so access is not limited.'); },
   'theme-set':t=>{ state.settings=Object.assign(brand(),{theme:t.dataset.v}); applyBrand(); render(); toast('Theme colour updated.'); },
   'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND,{appFields:appFields(),access:accessList()}); applyBrand(); render(); toast('Branding reset.'); },
   'inv-chip':t=>{ const v=t.dataset.v; if(ui.invF.has(v)) ui.invF.delete(v); else ui.invF.add(v); refreshInv(); },
@@ -1443,7 +1470,7 @@ const binds={
   'inv-h':t=>{ ui.inv.h=t.value; renderInvTable(); },
   'inv-unm':t=>{ ui.inv.unm=t.checked; renderInvTable(); }
 };
-document.addEventListener('input',e=>{ if(e.target.id==='pal-q'){ ui.pal.q=e.target.value; renderPal(); return; }  if(e.target.id==='set-theme'){ state.settings=Object.assign(brand(),{theme:e.target.value}); applyBrand(); return; }  if(e.target.id==='set-name'){ state.settings=Object.assign(brand(),{name:e.target.value.trim()||DEF_BRAND.name}); applyBrand(); return; }  if(e.target.id==='inv-q'){ ui.inv.q=e.target.value; renderInvTable(); } if(e.target.id==='app-q'){ ui.appq=e.target.value; renderAppList(); } });
+document.addEventListener('input',e=>{ if(e.target.id==='pal-q'){ ui.pal.q=e.target.value; renderPal(); return; }  if(e.target.id==='acc-q'){ clearTimeout(accTimer); const v=e.target.value; accTimer=setTimeout(()=>accSearch(v),300); return; }  if(e.target.id==='set-theme'){ state.settings=Object.assign(brand(),{theme:e.target.value}); applyBrand(); return; }  if(e.target.id==='set-name'){ state.settings=Object.assign(brand(),{name:e.target.value.trim()||DEF_BRAND.name}); applyBrand(); return; }  if(e.target.id==='inv-q'){ ui.inv.q=e.target.value; renderInvTable(); } if(e.target.id==='app-q'){ ui.appq=e.target.value; renderAppList(); } });
 document.addEventListener('change',e=>{
   const t=e.target, b=t.dataset&&t.dataset.bind; if(b&&binds[b]) binds[b](t);
   if(t.dataset&&t.dataset.stype){ const id=t.dataset.stype, inp=$('#'+id); ui.stype[id]=t.value; inp.setAttribute('list','dl-'+t.value); inp.placeholder=PH[t.value]||'Search'; inp.focus(); if(id==='inv-q') renderInvTable(); if(id==='app-q') renderAppList(); return; }
