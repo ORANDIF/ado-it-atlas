@@ -19,8 +19,8 @@ const LL={External:'External',DMZ:'DMZ',App:'App zone',DB:'DB zone',Infra:'Infra
 const PROTO={edge:'HTTPS',web:'HTTPS',api:'HTTPS',app:'HTTP',mw:'AMQP',db:'TCP'};
 const LCIDR={prod:{DMZ:'10.10.0.0/24',App:'10.20.0.0/22',DB:'10.30.0.0/24'},dr:{DMZ:'10.110.0.0/24',App:'10.120.0.0/22',DB:'10.130.0.0/24'}};
 const ZONES=[['10.10.0.','DMZ','10.10.0.0/24'],['10.110.0.','DMZ','10.110.0.0/24'],['10.20.','App','10.20.0.0/22'],['10.120.','App','10.120.0.0/22'],['10.30.0.','DB','10.30.0.0/24'],['10.130.0.','DB','10.130.0.0/24'],['10.99.','Mgmt','10.99.0.0/24']];
-const LIFE={'Windows Server 2012 R2':'2023-10-10','Windows Server 2016':'2027-01-12','RHEL 7.9':'2024-06-30','Oracle Linux 7':'2024-12-31','VMware ESXi 7.0':'2025-10-02'};
-const CI_TYPES=['Server','Switch','Load balancer','Firewall','Hypervisor'];
+const LIFE={'Windows Server 2012 R2':'2023-10-10','Windows Server 2016':'2027-01-12','RHEL 7.9':'2024-06-30','Oracle Linux 7':'2024-12-31','VMware ESXi 7.0':'2025-10-02','Dell Unity OE 5.1':'2027-06-30'};
+const CI_TYPES=['Server','Switch','Load balancer','Firewall','Hypervisor','Storage','Other'];
 const STATES=['Discovered','Mapped','Attested','Retire candidate'];
 const HLABEL={eol:'End of life',seen:'Not seen',soon:'EOL soon',ok:'Healthy',unk:'Not in CMDB'};
 const HPILL={eol:'crit',seen:'warn',soon:'warn',ok:'ok',unk:'mute'};
@@ -94,8 +94,11 @@ function seed(){
     mk('Hypervisor','esx-dmz-02','10.99.0.32','SN-H002','VMware ESXi 8.0','Dell PowerEdge R750','','','SW-DMZ-01'),
     mk('Hypervisor','esx-app-01','10.99.0.33','SN-H003','VMware ESXi 8.0','Dell PowerEdge R760','','','SW-APP-01'),
     mk('Hypervisor','esx-app-02','10.99.0.34','SN-H004','VMware ESXi 7.0','Dell PowerEdge R750','','','SW-APP-01'),
-    mk('Hypervisor','esx-dr-01','10.99.0.35','SN-H005','VMware ESXi 8.0','Dell PowerEdge R760','','','SW-DR-01')
+    mk('Hypervisor','esx-dr-01','10.99.0.35','SN-H005','VMware ESXi 8.0','Dell PowerEdge R760','','','SW-DR-01'),
+    mk('Storage','SAN-01','10.99.0.41','SN-ST01','Dell Unity OE 5.1','Dell Unity XT 480','','','SW-DB-01'),
+    mk('Storage','SAN-DR-01','10.99.0.42','SN-ST02','Dell Unity OE 5.1','Dell Unity XT 480','','','SW-DR-01')
   ];
+  cis.forEach(c=>{ c.storage=c.type==='Hypervisor'?(c.name==='esx-dr-01'?'SAN-DR-01':'SAN-01'):''; });
   const C=(id,tier,name,tech,port,prod,dr)=>({id,tier,name,tech,port,items:{prod,dr:dr||[]}});
   const F=(from,to,label)=>({from,to,label});
   const apps=[
@@ -231,6 +234,7 @@ function viewSettings(){
   if(tab==='brand') return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Name and logo shown in the navigation, the browser tab title and the breadcrumbs.</p>'+
   '<div class="setcard"><h2>Application branding</h2>'+
   '<div class="setrow"><label for="set-name">Application name</label><div><input class="inp" id="set-name" maxlength="40" value="'+esc(b.name)+'" aria-label="Application name"><div class="muted hlp">Up to 40 characters. Changes apply immediately.</div></div></div>'+
+  '<div class="setrow"><label for="set-map">Map screen name</label><div><input class="inp" id="set-map" maxlength="30" value="'+esc(nmName())+'" aria-label="Map screen name"><div class="muted hlp">Shown in the navigation and as the page title of the connected map. Default: IT NeuroMap.</div></div></div>'+
   '<div class="setrow"><label>Logo</label><div><div class="gap"><label class="btn" for="set-logo">Upload logo</label><input type="file" id="set-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>'+(b.logo?'<button class="btn" data-act="logo-clear">Remove logo</button>':'')+'</div><div class="muted hlp">PNG, JPG, SVG or WebP. It is scaled down to fit the navigation and shown directly in the navigation at 30 px high with no frame.</div></div></div>'+
   '<div class="setrow"><label>Preview</label><div><div class="brandprev"><div class="brand" id="brand-prev">'+brandInner(b)+'</div></div></div></div>'+
   '<div class="bar" style="margin:14px 0 0"><button class="btn" data-act="brand-reset">Reset to default</button></div></div>'+
@@ -260,7 +264,7 @@ function setLogo(file){
 /* ---------- routing and shell ---------- */
 /* Settings and Lansweeper import live in Project settings (their own hub pages, data-page on <html>); the main hub shows everything else */
 const PAGE=document.documentElement.dataset.page||'';
-const ROUTES=PAGE?[PAGE]:['map','applications','inventory','appimport','mapping'];
+const ROUTES=PAGE?[PAGE]:['map','neuro','applications','inventory','appimport','mapping'];
 const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map'; };
 const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName,u.name].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
 const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:x.toLowerCase().slice(0,120)}; } if(x&&typeof x==='object'&&(x.t==='u'||x.t==='t')&&typeof x.n==='string'&&x.n&&typeof x.k==='string'&&x.k) return {t:x.t,n:x.n.slice(0,120),k:x.k.slice(0,120)}; return null; };
@@ -283,21 +287,23 @@ function rail(){
   const r=route(); setTimeout(applyBrand,0);
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
-    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
+    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
     `<h3>Maintain</h3>${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
+Object.defineProperty(RLAB,'neuro',{get:()=>['Explore',nmName()],enumerable:true});
 const crumbHTML=r=>'<div class="crumb2"><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
 function render(){
   applyBrand(); rail(); closeDrawer(); buildDatalists();
   const r=route(), m=$('#main');
-  m.className=r==='map'?'mapmode':'ado';
+  m.className=r==='map'?'mapmode':'ado'; if(r==='neuro') NM.anim=true; if(r!=='neuro') NM.fs=false; document.body.classList.toggle('nmfs',r==='neuro'&&NM.fs);
   if(PAGE&&accessState===null){ m.innerHTML='<p class="lead" style="margin-top:20px">Checking access…</p>'; checkAccess().then(()=>render()); return; }
   if(PAGE&&!accessState){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you (or your team) under IT ATLAS settings, Access.</p>'+(accessErr?'<p class="muted">Team membership could not be checked, so access was denied.</p>':''); return; }
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
-  m.innerHTML=(r==='map'||r==='applications'||PAGE?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings})[r]();
+  m.innerHTML=(r==='map'||r==='applications'||PAGE?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro})[r]();
   if(r==='map') afterMap();
+  if(r==='neuro') afterNeuro();
   if(r==='inventory') renderInvTable();
   if(r==='applications') renderAppList();
   if(r==='import') renderImpOut();
@@ -332,7 +338,7 @@ const IC={
 };
 const ico=(k,sz=18)=>'<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+IC[k]+'"/></svg>';
 const TIER_ICON={client:'user',edge:'edge',web:'web',api:'api',app:'app',mw:'mw',db:'db'};
-const TYPE_ICON={'Server':'server','Load balancer':'edge','Firewall':'firewall','Switch':'switch','Hypervisor':'hyper'};
+const TYPE_ICON={'Storage':'server','Other':'switch','Server':'server','Load balancer':'edge','Firewall':'firewall','Switch':'switch','Hypervisor':'hyper'};
 const rowIcon=(x,tier)=>!x?'server':(x.type==='Server'?(tier==='db'?'db':tier==='mw'?'mw':'server'):(TYPE_ICON[x.type]||'server'));
 
 function hbarHTML(ids){
@@ -799,7 +805,7 @@ function renderInspector(){
 
 /* ---------- drawers (used by the inventory page) ---------- */
 function openDrawer(html){ const d=$('#drawer'); d.innerHTML=html; d.hidden=false; d.scrollTop=0; }
-function closeDrawer(){ const d=$('#drawer'); if(d) d.hidden=true; }
+function closeDrawer(){ const d=$('#drawer'); if(d) d.hidden=true; if(document.body.classList.contains('nm-open')){ document.body.classList.remove('nm-open'); if(route()==='neuro') requestAnimationFrame(nmPaint); } }
 function drawerCI(name){
   const c=ci(name);
   if(!c){ openDrawer(`<div class="dr-top"><div><h2>${esc(name)}</h2>${pill('mute','Not in CMDB')}</div><button class="btn sm" data-act="close">Close</button></div><p class="muted">This name is referenced by a mapping but no CI with this name exists. Import it from Lansweeper first.</p>`); return; }
@@ -851,7 +857,7 @@ function renderInvTable(){
 }
 
 /* ---------- import ---------- */
-const HEAD='AssetName,IPAddress,SerialNumber,AssetType,OS,Model,HostedOn,Switch,LastSeen';
+const HEAD='AssetName,IPAddress,SerialNumber,AssetType,OS,Model,HostedOn,Switch,LastSeen,StoredOn';
 function buildSample(){
   const rows=[HEAD];
   const q=v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
@@ -861,9 +867,9 @@ function buildSample(){
     if(c.name==='API-APP-02') os='RHEL 8.9';
     if(c.name==='esx-app-02') os='VMware ESXi 8.0';
     if(status(c)==='Active') seen=TODAY_S;
-    rows.push([c.name,ip,c.serial,c.type,os,c.model,c.host,c.switch,seen].map(q).join(','));
+    rows.push([c.name,ip,c.serial,c.type,os,c.model,c.host,c.switch,seen,c.storage||''].map(q).join(','));
   });
-  rows.push('WEB-DMZ-03,10.10.0.13,SN-W003,Server,Windows Server 2019,VMware VM,esx-dmz-01,SW-DMZ-01,'+TODAY_S);
+  rows.push('WEB-DMZ-03,10.10.0.13,SN-W003,Server,Windows Server 2019,VMware VM,esx-dmz-01,SW-DMZ-01,'+TODAY_S+',');
   rows.push('SQL-DB-03,10.30.0.53,SN-D003,Server,Windows Server 2019,Dell PowerEdge R750,,SW-DB-01,'+TODAY_S);
   rows.push('PRINT-LAB-02,10.20.3.40,,Server,Windows Server 2019,VMware VM,esx-app-01,SW-APP-01,'+TODAY_S);
   rows.push('APP-TMP-05,10.20.1.999,SN-T005,Server,RHEL 8.6,VMware VM,esx-app-01,SW-APP-01,'+TODAY_S);
@@ -889,7 +895,7 @@ function analyze(text){
   const get=(r,k)=>{const i=H.indexOf(k); return i<0?'':(r[i]||'').trim();};
   const seenSerial=new Set(), list=[];
   rows.slice(1).forEach((r,idx)=>{
-    const row={name:get(r,'assetname'),ip:get(r,'ipaddress'),serial:get(r,'serialnumber'),type:get(r,'assettype')||'Server',os:get(r,'os'),model:get(r,'model'),host:get(r,'hostedon'),switch:get(r,'switch'),lastSeen:toIso(get(r,'lastseen'))||TODAY_S};
+    const row={name:get(r,'assetname'),ip:get(r,'ipaddress'),serial:get(r,'serialnumber'),type:get(r,'assettype')||'Server',os:get(r,'os'),model:get(r,'model'),host:get(r,'hostedon'),switch:get(r,'switch'),storage:get(r,'storedon'),lastSeen:toIso(get(r,'lastseen'))||TODAY_S};
     const e={line:idx+2,row};
     let why='';
     if(!row.name) why='Missing asset name'; else if(!row.serial) why='Missing serial number (match key)'; else if(!validIp(row.ip)) why='Invalid IP address'; else if(!CI_TYPES.includes(row.type)) why='Unknown asset type '+row.type; else if(!/^\d{4}-\d{2}-\d{2}$/.test(row.lastSeen)||isNaN(new Date(row.lastSeen))) why='LastSeen must be DD/MM/YYYY'; else if(seenSerial.has(row.serial)) why='Duplicate serial in file';
@@ -898,7 +904,7 @@ function analyze(text){
     const ex=state.cis.find(c=>c.serial===row.serial);
     if(!ex){ e.action='new'; e.note='New CI'; }
     else{
-      const ch=[]; [['name','name'],['ip','IP'],['os','OS'],['model','model'],['host','host'],['switch','switch']].forEach(([k,l])=>{ if((ex[k]||'')!==row[k]) ch.push(l+': '+(ex[k]||'—')+' → '+(row[k]||'—')); });
+      const ch=[]; [['name','name'],['ip','IP'],['os','OS'],['model','model'],['host','host'],['switch','switch'],['storage','stored on']].forEach(([k,l])=>{ if((ex[k]||'')!==row[k]) ch.push(l+': '+(ex[k]||'—')+' → '+(row[k]||'—')); });
       if(ex.missing) ch.push('seen again');
       if(ch.length){ e.action='changed'; e.note=ch.join('; '); } else { e.action='unchanged'; e.note='No change'; }
     }
@@ -979,8 +985,8 @@ function applyImport(){
   const r=ui.imp.res; if(!r||r.error) return;
   const flag=$('#imp-miss')&&$('#imp-miss').checked; let nn=0,nc=0;
   r.list.forEach(x=>{
-    if(x.action==='new'){ const w=x.row; state.cis.push({id:'CI-'+(++state.nextId),type:w.type,name:w.name,ip:w.ip,serial:w.serial,os:w.os,model:w.model,kind:w.type==='Server'?(w.host?'VM':'Physical'):'',host:w.host,switch:w.switch,lastSeen:w.lastSeen,missing:false}); nn++; }
-    else if(x.action==='changed'){ const c=state.cis.find(k=>k.serial===x.row.serial); Object.assign(c,{name:x.row.name,ip:x.row.ip,os:x.row.os,model:x.row.model,host:x.row.host,switch:x.row.switch,lastSeen:x.row.lastSeen,missing:false}); nc++; }
+    if(x.action==='new'){ const w=x.row; state.cis.push({id:'CI-'+(++state.nextId),type:w.type,name:w.name,ip:w.ip,serial:w.serial,os:w.os,model:w.model,kind:w.type==='Server'?(w.host?'VM':'Physical'):'',host:w.host,switch:w.switch,storage:w.storage||'',lastSeen:w.lastSeen,missing:false}); nn++; }
+    else if(x.action==='changed'){ const c=state.cis.find(k=>k.serial===x.row.serial); Object.assign(c,{name:x.row.name,ip:x.row.ip,os:x.row.os,model:x.row.model,host:x.row.host,switch:x.row.switch,storage:x.row.storage||'',lastSeen:x.row.lastSeen,missing:false}); nc++; }
   });
   let nm=0; if(flag) r.missing.forEach(c=>{c.missing=true;nm++;});
   const t=new Date(); state.importLog.unshift({when:fd(TODAY_S)+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),text:nn+' new, '+nc+' updated, '+nm+' flagged not seen, '+r.list.filter(x=>x.action==='rejected').length+' rejected'});
@@ -1239,6 +1245,7 @@ function validateState(d){
   }
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
+    if(d.settings.mapName!==undefined&&(typeof d.settings.mapName!=='string'||d.settings.mapName.length>30)) return 'Invalid map screen name.';
     if(d.settings.access!==undefined&&(!Array.isArray(d.settings.access)||d.settings.access.length>50||!d.settings.access.every(x=>normAcc(x)))) return 'Invalid access list.';
     if(d.settings.theme!==undefined&&!THEME_RE.test(String(d.settings.theme))) return 'Invalid theme colour.';
     if(d.settings.logo&&!safeLogo(d.settings.logo)) return 'Invalid logo (must be a PNG, JPEG or WebP data URL).';
@@ -1254,7 +1261,7 @@ function validateState(d){
     if(!id(c.id)) return 'CI "'+String(c.name).slice(0,40)+'" has an invalid id.';
     if(!CI_TYPES.includes(c.type)) return 'CI "'+c.name+'" has an unknown type.';
     if(!DATE_RE.test(String(c.lastSeen))||isNaN(new Date(c.lastSeen+'T00:00:00Z'))) return 'CI "'+c.name+'" has an invalid last-seen date.';
-    for(const k of ['ip','serial','os','model','kind','host','switch']) if(c[k]!==undefined&&(!str(c[k])||c[k].length>200)) return 'CI "'+c.name+'" has an invalid '+k+'.';
+    for(const k of ['ip','serial','os','model','kind','host','switch','storage']) if(c[k]!==undefined&&(!str(c[k])||c[k].length>200)) return 'CI "'+c.name+'" has an invalid '+k+'.';
     if(c.kind&&!['VM','Physical'].includes(c.kind)) return 'CI "'+c.name+'" has an unknown kind.';
     names.add(c.name);
   }
@@ -1279,6 +1286,7 @@ function validateState(d){
   return '';
 }
 function normalise(d){
+  d.cis.forEach(c=>{ if(typeof c.storage!=='string') c.storage=''; });
   if(d.stash&&d.demo&&typeof d.stash==='object'){ const k=d.stash; d.stash={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog}; normalise(d.stash); delete d.stash.settings; } else delete d.stash;
   d.apps.forEach(a=>{ if(!a.custom||typeof a.custom!=='object'||Array.isArray(a.custom)) a.custom={}; a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); if(!Array.isArray(d.settings.appFields)) d.settings.appFields=[]; }
 
@@ -1480,6 +1488,167 @@ document.addEventListener('change',e=>{
   if(t.id==='aimp-file'&&t.files[0]){ if(t.files[0].size>2*1024*1024){ toast('That file is over 2 MB.'); t.value=''; return; } const fr=new FileReader(); fr.onload=()=>{ ui.aimp.csv=String(fr.result); ui.aimp.res=analyzeApps(ui.aimp.csv); render(); }; fr.readAsText(t.files[0]); t.value=''; return; }
   if(t.id==='imp-file'&&t.files[0]){ const fr=new FileReader(); fr.onload=()=>{ ui.imp.csv=String(fr.result); ui.imp.res=analyze(ui.imp.csv); render(); }; fr.readAsText(t.files[0]); }
 });
+
+/* ---------- IT NeuroMap: applications, servers, hosts, storage and network on one connected canvas ---------- */
+const NM={lens:'support',depth:2,env:'all',focus:'',sel:null,hov:null,edit:false,fs:false,more:{},tab:'d',anim:true,v:null};
+const nmName=()=>{ const n=state&&state.settings&&state.settings.mapName; return (typeof n==='string'&&n.trim())?n.trim().slice(0,30):'IT NeuroMap'; };
+const nmCol=c=>c.type==='Server'?1:c.type==='Hypervisor'?2:3;
+const NM_COLS=['Applications','Servers','Hosts','Storage and network'];
+const nmTone=h=>h==='ok'?'ok':h==='eol'?'crit':h==='unk'?'mute':'warn';
+const nmCanEdit=()=>{ if(state.demo) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&(u.includes(x.k.toLowerCase())||u.includes(x.n.toLowerCase()))); };
+function nmAppHealth(a){ const hs=appCIs(a).map(n=>health(state.cis.find(c=>c.name===n))); if(!hs.length) return 'unk'; if(hs.includes('eol')) return 'eol'; if(hs.includes('seen')||hs.includes('soon')) return 'soon'; return hs.includes('ok')?'ok':'unk'; }
+function nmGraph(){
+  const nodes=new Map(), edges=[], em=new Map(), byName=new Map(state.cis.map(c=>[c.name,c]));
+  state.apps.forEach(a=>nodes.set('a:'+a.id,{k:'a:'+a.id,col:0,app:a,name:a.name}));
+  state.cis.forEach(c=>nodes.set('c:'+c.id,{k:'c:'+c.id,col:nmCol(c),ci:c,name:c.name}));
+  const add=(a,b,rel,env,tier)=>{ const key=a+'>'+b+'>'+rel; let e=em.get(key); if(!e){ e={a,b,rel,envs:new Set(),tiers:new Set()}; em.set(key,e); edges.push(e); } if(env) e.envs.add(env); if(tier) e.tiers.add(tier); };
+  state.apps.forEach(a=>a.comps.forEach(cp=>['prod','dr'].forEach(env=>(cp.items[env]||[]).forEach(n=>{ const c=byName.get(n); if(c) add('a:'+a.id,'c:'+c.id,'app',env,cp.name); }))));
+  state.cis.forEach(c=>[['host','Runs on'],['switch','Connected to'],['storage','Stored on']].forEach(([f,rel])=>{ const t=c[f]&&byName.get(c[f]); if(t&&t!==c) add('c:'+c.id,'c:'+t.id,rel); }));
+  return {nodes,edges};
+}
+const nmLabel=e=>e.rel==='app'?([...e.tiers].slice(0,2).join(', ')+(e.tiers.size>2?'…':'')+' · '+[...e.envs].map(x=>x.toUpperCase()).join('/')):e.rel;
+function nmView(){
+  const g=nmGraph(), nodes=g.nodes;
+  let edges=g.edges.filter(e=>NM.env==='all'||e.a[0]!=='a'||e.envs.has(NM.env));
+  const direct=new Set(); edges.forEach(e=>{ if(e.a[0]==='a') direct.add(e.b); });
+  const maxc=NM.depth===0?1:NM.depth===1?2:3;
+  let vis=new Set([...nodes.values()].filter(n=>n.col===0||n.col<=maxc||direct.has(n.k)).map(n=>n.k));
+  edges=edges.filter(e=>vis.has(e.a)&&vis.has(e.b));
+  const focus=NM.focus&&nodes.has(NM.focus)?NM.focus:'';
+  const adj=(f,t)=>{ const m=new Map(); edges.forEach(e=>{ const x=e[f],y=e[t]; if(!m.has(x)) m.set(x,[]); m.get(x).push(y); }); return m; };
+  const walk=(m,s0)=>{ const s=new Set([s0]),q=[s0]; while(q.length){ (m.get(q.pop())||[]).forEach(x=>{ if(!s.has(x)){ s.add(x); q.push(x); } }); } return s; };
+  if(focus){ const keep=new Set([...walk(adj('a','b'),focus),...walk(adj('b','a'),focus)]); vis=new Set([...vis].filter(k=>keep.has(k))); edges=edges.filter(e=>vis.has(e.a)&&vis.has(e.b)); }
+  else { const used=new Set(); edges.forEach(e=>{ used.add(e.a); used.add(e.b); }); vis=new Set([...vis].filter(k=>used.has(k)||k[0]==='a')); }
+  const rank={Critical:0,High:1,Medium:2,Low:3}, hidden=[0,0,0,0], lim=c=>(focus||NM.more[c])?80:9;
+  const cols=[[],[],[],[]]; vis.forEach(k=>{ const n=nodes.get(k); cols[n.col].push(n); });
+  cols[0].sort((x,y)=>(rank[x.app.crit]??4)-(rank[y.app.crit]??4)||x.name.localeCompare(y.name));
+  hidden[0]=Math.max(0,cols[0].length-lim(0)); cols[0]=cols[0].slice(0,lim(0));
+  const alive=()=>{ vis=new Set(); cols.forEach(c=>c.forEach(n=>vis.add(n.k))); edges=edges.filter(e=>vis.has(e.a)&&vis.has(e.b)); };
+  alive();
+  if(!focus){ const used=new Set(); edges.forEach(e=>{ used.add(e.a); used.add(e.b); }); for(let c=1;c<4;c++) cols[c]=cols[c].filter(n=>used.has(n.k)); alive(); }
+  const nb=new Map(); edges.forEach(e=>{ if(!nb.has(e.a)) nb.set(e.a,[]); if(!nb.has(e.b)) nb.set(e.b,[]); nb.get(e.a).push(e.b); nb.get(e.b).push(e.a); });
+  const idx=new Map(); cols[0].forEach((n,i)=>idx.set(n.k,i));
+  for(let c=1;c<4;c++){
+    cols[c].forEach(n=>{ const p=(nb.get(n.k)||[]).filter(x=>idx.has(x)).map(x=>idx.get(x)); n.bc=p.length?p.reduce((s,v)=>s+v,0)/p.length:999; });
+    cols[c].sort((x,y)=>x.bc-y.bc||x.name.localeCompare(y.name));
+    hidden[c]=Math.max(0,cols[c].length-lim(c)); cols[c]=cols[c].slice(0,lim(c)); cols[c].forEach((n,i)=>idx.set(n.k,i));
+  }
+  alive();
+  let imp=null;
+  if(NM.lens==='impact'&&NM.sel&&vis.has(NM.sel)) imp=walk(adj('b','a'),NM.sel);
+  const shown=cols.map((c,i)=>i).filter(i=>cols[i].length||hidden[i]);
+  return {nodes,all:g.edges,edges,cols,hidden,shown,imp,focus,vis,total:{cis:state.cis.length,apps:state.apps.length}};
+}
+function nmNode(n,i,v){
+  const h=n.app?nmAppHealth(n.app):health(n.ci), tone=nmTone(h);
+  let cls='nm-n'+(n.app?' app':'')+(NM.sel===n.k?' sel':'')+(NM.focus===n.k?' foc':'');
+  if(v.imp) cls+=v.imp.has(n.k)?' imp':' dim';
+  const sub=n.app?esc(n.app.service||''):esc(n.ci.type)+(n.ci.os?' · '+esc(n.ci.os):'');
+  const dot=NM.lens==='support'?'<span class="nm-dot '+tone+'" title="'+esc(HLABEL[h])+'"></span>':'<span class="nm-dot imp"></span>';
+  return '<button class="'+cls+'" data-act="nm-sel" data-k="'+esc(n.k)+'" style="--i:'+i+'">'+dot+'<span class="nm-t"><b>'+esc(n.name)+'</b><small>'+sub+'</small></span>'+(n.app?critPill(n.app.crit):'')+'</button>';
+}
+function viewNeuro(){
+  const v=NM.v=nmView(), sel=(id,opts,cur,lab)=>'<label class="nm-f"><span>'+lab+'</span><select class="inp" id="'+id+'">'+opts.map(([k,l])=>'<option value="'+k+'"'+(String(cur)===String(k)?' selected':'')+'>'+l+'</option>').join('')+'</select></label>';
+  const fname=v.focus?v.nodes.get(v.focus).name:'';
+  const dl='<datalist id="nm-dl">'+[...v.nodes.values()].slice(0,6000).map(n=>'<option value="'+esc(n.name)+'">'+(n.app?'Application':esc(n.ci.type))+'</option>').join('')+'</datalist>';
+  let msg='';
+  if(NM.lens==='impact') msg=NM.sel&&v.imp?'<b>'+[...v.imp].filter(k=>k[0]==='a').length+'</b> application(s) depend on <b>'+esc(v.nodes.get(NM.sel).name)+'</b>, directly or through other items.':'Select any item to see every application that would be affected if it failed.';
+  else msg='Dot colour shows support status: <span class="nm-dot ok"></span> supported, <span class="nm-dot warn"></span> ending soon or not seen, <span class="nm-dot crit"></span> end of life.';
+  const hiddenCis=state.cis.length-[...v.vis].filter(k=>k[0]==='c').length;
+  const colsHtml=v.shown.map(ci=>'<div class="nm-col"><h4>'+NM_COLS[ci]+'</h4>'+v.cols[ci].map((n,i)=>nmNode(n,i,v)).join('')+(v.hidden[ci]?'<button class="nm-more" data-act="nm-more" data-c="'+ci+'">+'+v.hidden[ci]+' more</button>':'')+'</div>').join('');
+  const empty=!v.edges.length&&!v.focus?'<div class="nm-empty"><b>Nothing is connected yet</b><span>Map servers to applications on the Mapping page, and set Hosted on, Connected to or Stored on on each CI, then they appear here.</span></div>':'';
+  return '<div id="nm-wrap" class="'+(NM.fs?'fs':'')+'"><div class="ptitle"><h1>'+esc(nmName())+'</h1></div>'+
+   '<div class="nm-ctrl">'+
+    '<label class="nm-f nm-focus"><span>Focus</span><input class="inp" id="nm-focus" list="nm-dl" placeholder="Type an application or CI" autocomplete="off" value="'+esc(fname)+'" aria-label="Focus on an application or CI"></label>'+dl+
+    sel('nm-lens',[['support','Support status'],['impact','Impact']],NM.lens,'Lens')+
+    sel('nm-depth',[[0,'Servers'],[1,'+ Hosts'],[2,'Full chain']],NM.depth,'Depth')+
+    sel('nm-env',[['all','All'],['prod','Prod'],['dr','DR']],NM.env,'Env')+
+    '<span class="nm-sp"></span><button class="btn" data-act="nm-reset">Reset</button><button class="btn" data-act="nm-fs">'+(NM.fs?'Exit full screen':'Full screen')+'</button></div>'+
+   '<div class="nm-msg">'+msg+(hiddenCis>0&&!v.focus?' <span class="muted">'+hiddenCis+' CI(s) not connected to anything are hidden.</span>':'')+'</div>'+
+   '<div class="nm-canvas" id="nm-cv"><div class="nm-in'+(NM.anim?' nm-anim':'')+'" id="nm-in"><svg class="nm-svg" id="nm-l1" aria-hidden="true"></svg><div class="nm-cols">'+colsHtml+'</div><svg class="nm-svg top" id="nm-l2" aria-hidden="true"></svg></div>'+empty+'</div></div>';
+}
+function nmElbow(x1,y1,x2,y2,xm){
+  if(Math.abs(y2-y1)<1) return 'M'+x1+' '+y1+'H'+x2;
+  const s=y2>y1?1:-1, r=Math.max(0,Math.min(7,Math.abs(y2-y1)/2,Math.abs(xm-x1),Math.abs(x2-xm)));
+  return 'M'+x1+' '+y1+'H'+(xm-r)+'Q'+xm+' '+y1+' '+xm+' '+(y1+s*r)+'V'+(y2-s*r)+'Q'+xm+' '+y2+' '+(xm+r)+' '+y2+'H'+x2;
+}
+function nmPaint(){
+  const inn=$('#nm-in'); if(!inn||!NM.v) return;
+  const l1=$('#nm-l1'), l2=$('#nm-l2'), cr=inn.getBoundingClientRect(), W=Math.ceil(inn.scrollWidth), H=Math.ceil(inn.scrollHeight);
+  [l1,l2].forEach(s=>{ s.setAttribute('width',W); s.setAttribute('height',H); s.setAttribute('viewBox','0 0 '+W+' '+H); });
+  const pos=new Map(); $$('.nm-n',inn).forEach(el=>{ const r=el.getBoundingClientRect(); pos.set(el.dataset.k,{l:r.left-cr.left,r:r.right-cr.left,y:r.top-cr.top+r.height/2}); });
+  const act=NM.hov||NM.sel, v=NM.v, lane=new Map(), lines=[], labels=[];
+  v.edges.forEach(e=>{ const p=pos.get(e.a), q=pos.get(e.b); if(!p||!q||q.l<=p.r) return;
+    const n=lane.get(e.a)||0; lane.set(e.a,n+1); const xm=Math.min(q.l-10,p.r+16+(n%6)*7);
+    const hot=v.imp?(v.imp.has(e.a)&&v.imp.has(e.b)):(act&&(e.a===act||e.b===act));
+    lines.push({d:nmElbow(Math.round(p.r),Math.round(p.y),Math.round(q.l-2),Math.round(q.y),Math.round(xm)),hot:!!hot,dim:!!(act||v.imp)&&!hot});
+    if(hot&&(!v.imp||act&&(e.a===act||e.b===act))) labels.push({x:xm,y:(p.y+q.y)/2,t:nmLabel(e)}); });
+  lines.sort((a,b)=>a.hot-b.hot);
+  l1.innerHTML='<defs><marker id="nm-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="nm-arh"/></marker><marker id="nm-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="nm-arh hot"/></marker></defs>'+
+    lines.map(l=>'<path class="nm-e'+(l.hot?' hot':'')+(l.dim?' dim':'')+'" d="'+l.d+'" pathLength="1" marker-end="url(#'+(l.hot?'nm-ah':'nm-ar')+')"/>').join('');
+  l2.innerHTML=labels.map(b=>{ const w=Math.round(b.t.length*6.3+16); return '<g class="nm-lb"><rect x="'+Math.round(b.x-w/2)+'" y="'+Math.round(b.y-10)+'" width="'+w+'" height="20" rx="10"/><text x="'+Math.round(b.x)+'" y="'+Math.round(b.y+4)+'" text-anchor="middle">'+esc(b.t)+'</text></g>'; }).join('');
+}
+function afterNeuro(){ document.body.classList.toggle('nmfs',NM.fs); requestAnimationFrame(()=>{ nmPaint(); NM.anim=false; }); }
+function nmRefresh(anim){ NM.anim=!!anim; $('#main').innerHTML=crumbHTML('neuro')+viewNeuro(); afterNeuro(); }
+/* drawer */
+const nmKv=(k,v)=>'<div class="nm-kv"><span>'+k+'</span><b>'+v+'</b></div>';
+function nmLinks(k){ const v=NM.v, out=[], inn=[]; v.all.forEach(e=>{ if(e.a===k) out.push({n:v.nodes.get(e.b),e}); if(e.b===k) inn.push({n:v.nodes.get(e.a),e}); }); return {out,inn}; }
+const nmLi=(l,rel)=>'<button class="nm-li" data-act="nm-sel" data-k="'+esc(l.n.k)+'"><span>'+esc(l.n.name)+'</span><small>'+esc(rel)+'</small></button>';
+function nmOptions(types,cur){ return '<option value="">None</option>'+state.cis.filter(c=>types.includes(c.type)).map(c=>'<option value="'+esc(c.name)+'"'+(c.name===cur?' selected':'')+'>'+esc(c.name)+'</option>').join(''); }
+function nmDrawer(){
+  const k=NM.sel, n=k&&NM.v&&NM.v.nodes.get(k); if(!n){ closeDrawer(); return; }
+  const d=$('#drawer'), can=nmCanEdit(), L=nmLinks(k);
+  let head, det, con='';
+  if(n.app){ const a=n.app, h=nmAppHealth(a);
+    head='<div class="nm-dk">Application</div><h2>'+esc(a.name)+'</h2>';
+    det=nmKv('Business service',esc(a.service||'—'))+nmKv('Criticality',critPill(a.crit))+nmKv('Support status',pill(HPILL[h],HLABEL[h]))+nmKv('Owner',esc(a.owner||'—'))+nmKv('Tier',esc(a.tier||'—'))+nmKv('Data class',esc(a.dataClass||'—'))+nmKv('RTO',esc(a.rto||'—'))+nmKv('State',statePill(a.state))+nmKv('Last attested',/^\d{4}-\d{2}-\d{2}$/.test(a.attested||'')?fd(a.attested):esc(a.attested||'—'))+nmKv('Code',esc(a.code||'—'));
+    if(NM.edit){ con='<h3>Servers and devices</h3>'+a.comps.map(cp=>['prod','dr'].map(env=>(cp.items[env]||[]).map(nm=>'<div class="nm-ed"><span>'+esc(nm)+'</span><small>'+esc(cp.name)+' · '+env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(a.id)+'" data-comp="'+esc(cp.id)+'" data-env="'+env+'" data-ci="'+esc(nm)+'">Remove</button></div>').join('')).join('')).join('')+
+      '<h3>Add a device</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(cp.name)+'</option>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input class="inp" id="nm-m-ci" list="nm-dl" placeholder="Type a CI name" autocomplete="off"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
+    else con='<h3>Runs on</h3>'+(L.out.map(l=>nmLi(l,nmLabel(l.e))).join('')||'<p class="muted">No servers or devices mapped.</p>');
+  } else { const c=n.ci, h=health(c), used=mappedTo(c.name);
+    head='<div class="nm-dk">'+esc(c.type)+'</div><h2>'+esc(c.name)+'</h2>';
+    det=nmKv('Support status',pill(HPILL[h],HLABEL[h]))+nmKv('Lifecycle',esc(lifeText(c.os)))+nmKv('IP address','<span class="mono">'+esc(c.ip||'—')+'</span>')+nmKv('Operating system',esc(c.os||'—'))+nmKv('Model',esc(c.model||'—'))+nmKv('Serial','<span class="mono">'+esc(c.serial||'—')+'</span>')+nmKv('Last seen',fd(c.lastSeen))+nmKv('Id','<span class="mono">'+esc(c.id)+'</span>');
+    if(NM.edit){ con='<h3>Hosted on, connected to, stored on</h3>'+
+      '<label class="nm-fl">Hosted on<select class="inp" id="nm-e-host">'+nmOptions(['Hypervisor'],c.host)+'</select></label>'+
+      '<label class="nm-fl">Connected to<select class="inp" id="nm-e-switch">'+nmOptions(['Switch','Load balancer','Firewall','Other'],c.switch)+'</select></label>'+
+      '<label class="nm-fl">Stored on<select class="inp" id="nm-e-storage">'+nmOptions(['Storage'],c.storage||'')+'</select></label>'+
+      '<div class="gap" style="margin-top:8px"><button class="btn primary" data-act="nm-save">Save connections</button></div>'+
+      '<h3>Applications using it</h3>'+(used.map(u=>'<div class="nm-ed"><span>'+esc(u.app.name)+'</span><small>'+esc(u.comp.name)+' · '+u.env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(u.app.id)+'" data-comp="'+esc(u.comp.id)+'" data-env="'+u.env+'" data-ci="'+esc(c.name)+'">Remove</button></div>').join('')||'<p class="muted">None.</p>')+
+      '<h3>Add to an application</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+state.apps.slice(0,2000).map(a=>'<optgroup label="'+esc(a.name)+'">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(a.name+' · '+cp.name)+'</option>').join('')+'</optgroup>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input type="hidden" id="nm-m-ci" value="'+esc(c.name)+'"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
+    else con='<h3>Depends on</h3>'+(L.out.map(l=>nmLi(l,l.e.rel)).join('')||'<p class="muted">Nothing recorded.</p>')+'<h3>Used by</h3>'+(L.inn.map(l=>nmLi(l,l.e.rel==='app'?nmLabel(l.e):l.e.rel)).join('')||'<p class="muted">Nothing depends on this item.</p>'); }
+  const tabs='<div class="nm-tabs"><button class="'+(NM.tab==='d'?'on':'')+'" data-act="nm-tab" data-v="d">Details</button><button class="'+(NM.tab==='c'?'on':'')+'" data-act="nm-tab" data-v="c">Connections</button></div>';
+  const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
+  d.innerHTML='<div class="nm-dh"><div>'+head+'</div><button class="btn nm-x" data-act="nm-close" aria-label="Close">×</button></div>'+tabs+(NM.tab==='d'?'<div class="nm-body">'+det+'</div>':'<div class="nm-body">'+con+foot+'</div>');
+  d.hidden=false; d.scrollTop=0; document.body.classList.add('nm-open'); requestAnimationFrame(nmPaint);
+}
+function nmSave(msg){ Store.touch(); nmRefresh(false); nmDrawer(); if(msg) toast(msg); }
+Object.assign(acts,{
+  'nm-sel':t=>{ NM.sel=t.dataset.k; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
+  'nm-close':()=>{ closeDrawer(); NM.edit=false; },
+  'nm-tab':t=>{ NM.tab=t.dataset.v; nmDrawer(); },
+  'nm-edit':()=>{ if(!nmCanEdit()) return; NM.edit=!NM.edit; nmDrawer(); },
+  'nm-more':t=>{ NM.more[t.dataset.c]=true; nmRefresh(false); },
+  'nm-reset':()=>{ Object.assign(NM,{lens:'support',depth:2,env:'all',focus:'',sel:null,hov:null,edit:false,more:{}}); closeDrawer(); nmRefresh(true); },
+  'nm-fs':()=>{ NM.fs=!NM.fs; const m=document.documentElement, open=!$('#drawer').hidden; try{ if(NM.fs){ if(m.requestFullscreen) m.requestFullscreen().catch(()=>{}); } else if(document.fullscreenElement) document.exitFullscreen(); }catch(e){} nmRefresh(false); if(NM.sel&&open) nmDrawer(); },
+  'nm-save':()=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel); if(!n||!n.ci) return; const c=n.ci;
+    c.host=$('#nm-e-host').value; c.switch=$('#nm-e-switch').value; c.storage=$('#nm-e-storage').value; if(c.type==='Server') c.kind=c.host?'VM':'Physical'; nmSave('Connections saved.'); },
+  'nm-unmap':t=>{ if(!nmCanEdit()) return; const a=state.apps.find(x=>x.id===t.dataset.app), cp=a&&a.comps.find(x=>x.id===t.dataset.comp), env=t.dataset.env; if(!cp||!['prod','dr'].includes(env)) return; cp.items[env]=cp.items[env].filter(x=>x!==t.dataset.ci); nmSave('Removed.'); },
+  'nm-map':()=>{ if(!nmCanEdit()) return; const [aid,cid]=($('#nm-m-comp').value||'').split('|'), env=$('#nm-m-env').value, name=($('#nm-m-ci').value||'').trim();
+    const a=state.apps.find(x=>x.id===aid), cp=a&&a.comps.find(x=>x.id===cid), ci=state.cis.find(c=>c.name===name);
+    if(!cp||!['prod','dr'].includes(env)) return toast('Choose an application tier.'); if(!ci) return toast('No CI named "'+name+'". Pick one from the list.');
+    if(cp.items[env].includes(ci.name)) return toast('Already mapped there.'); cp.items[env].push(ci.name); nmSave('Added.'); }
+});
+document.addEventListener('change',e=>{ const t=e.target, id=t.id; if(!id||id.indexOf('nm-')!==0||route()!=='neuro') return;
+  if(id==='nm-lens'){ NM.lens=t.value==='impact'?'impact':'support'; nmRefresh(false); }
+  else if(id==='nm-depth'){ NM.depth=Math.max(0,Math.min(2,+t.value||0)); nmRefresh(true); }
+  else if(id==='nm-env'){ NM.env=['prod','dr'].includes(t.value)?t.value:'all'; nmRefresh(true); }
+  else if(id==='nm-focus'){ const q=t.value.trim().toLowerCase(); if(!q){ NM.focus=''; nmRefresh(true); return; } const n=[...NM.v.nodes.values()].find(x=>x.name.toLowerCase()===q); if(!n){ toast('No application or CI named "'+t.value.trim()+'".'); return; } NM.focus=n.k; NM.sel=n.k; NM.tab='d'; NM.edit=false; nmRefresh(true); nmDrawer(); }
+});
+document.addEventListener('input',e=>{ if(e.target.id!=='set-map') return; const v=e.target.value.trim().slice(0,30); state.settings=Object.assign(brand(),{mapName:v}); $$('.nm-navlab').forEach(x=>x.textContent=nmName()); Store.touch(); });
+document.addEventListener('mouseover',e=>{ if(route()!=='neuro'||!NM.v) return; const n=e.target.closest&&e.target.closest('.nm-n'), k=n?n.dataset.k:null; if(k!==NM.hov){ NM.hov=k; nmPaint(); } });
+document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement&&NM.fs){ NM.fs=false; if(route()==='neuro'){ nmRefresh(false); if(NM.sel&&!$('#drawer').hidden) nmDrawer(); } else document.body.classList.remove('nmfs'); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&NM.fs&&route()==='neuro'&&$('#drawer').hidden&&!document.fullscreenElement){ NM.fs=false; nmRefresh(false); } });
+window.addEventListener('resize',()=>{ if(route()==='neuro') nmPaint(); });
 
 /* ---------- boot ---------- */
 function boot(d){
