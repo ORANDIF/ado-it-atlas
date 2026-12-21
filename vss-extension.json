@@ -2,22 +2,51 @@
   "manifestVersion": 1,
   "id": "it-atlas",
   "publisher": "ORANDIF",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "name": "IT ATLAS",
   "description": "A lightweight CMDB for Azure DevOps. Import servers and devices from Lansweeper, map them to applications and tiers, and explore the architecture, dependencies and lifecycle risk in one place.",
   "public": false,
-  "categories": ["Azure Boards"],
-  "tags": ["CMDB", "Lansweeper", "IT governance", "Service mapping", "Architecture", "Asset management"],
-  "targets": [
-    { "id": "Microsoft.VisualStudio.Services" },
-    { "id": "Microsoft.TeamFoundation.Server", "version": "[15.0,)" }
+  "categories": [
+    "Azure Boards"
   ],
-  "icons": { "default": "images/icon.png" },
-  "content": { "details": { "path": "overview.md" } },
+  "tags": [
+    "CMDB",
+    "Lansweeper",
+    "IT governance",
+    "Service mapping",
+    "Architecture",
+    "Asset management"
+  ],
+  "targets": [
+    {
+      "id": "Microsoft.VisualStudio.Services"
+    },
+    {
+      "id": "Microsoft.TeamFoundation.Server",
+      "version": "[15.0,)"
+    }
+  ],
+  "icons": {
+    "default": "images/icon.png"
+  },
+  "content": {
+    "details": {
+      "path": "overview.md"
+    }
+  },
   "files": [
-    { "path": "hub", "addressable": true },
-    { "path": "lib", "addressable": true },
-    { "path": "images", "addressable": true }
+    {
+      "path": "hub",
+      "addressable": true
+    },
+    {
+      "path": "lib",
+      "addressable": true
+    },
+    {
+      "path": "images",
+      "addressable": true
+    }
   ],
   "scopes": [],
   "contributions": [
@@ -25,15 +54,52 @@
       "id": "it-atlas-hub-group",
       "type": "ms.vss-web.hub-group",
       "description": "IT ATLAS navigation group",
-      "targets": ["ms.vss-web.project-hub-groups-collection"],
-      "properties": { "name": "IT ATLAS", "order": 100 }
+      "targets": [
+        "ms.vss-web.project-hub-groups-collection"
+      ],
+      "properties": {
+        "name": "IT ATLAS",
+        "order": 100
+      }
     },
     {
       "id": "it-atlas-hub",
       "type": "ms.vss-web.hub",
       "description": "IT ATLAS service and asset map",
-      "targets": [".it-atlas-hub-group"],
-      "properties": { "name": "Workspace", "order": 1, "uri": "hub/atlas.html" }
+      "targets": [
+        ".it-atlas-hub-group"
+      ],
+      "properties": {
+        "name": "Workspace",
+        "order": 1,
+        "uri": "hub/atlas.html"
+      }
+    },
+    {
+      "id": "it-atlas-settings-hub",
+      "type": "ms.vss-web.hub",
+      "description": "IT ATLAS settings",
+      "targets": [
+        "ms.vss-web.project-admin-hub-group"
+      ],
+      "properties": {
+        "name": "IT ATLAS settings",
+        "order": 50,
+        "uri": "hub/settings.html"
+      }
+    },
+    {
+      "id": "it-atlas-lansweeper-hub",
+      "type": "ms.vss-web.hub",
+      "description": "IT ATLAS Lansweeper import",
+      "targets": [
+        "ms.vss-web.project-admin-hub-group"
+      ],
+      "properties": {
+        "name": "IT ATLAS Lansweeper import",
+        "order": 51,
+        "uri": "hub/lansweeper.html"
+      }
     }
   ]
 }

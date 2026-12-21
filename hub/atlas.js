@@ -206,8 +206,13 @@ function applyTheme(hex){ const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)), 
   st.setProperty('--accent',hex); st.setProperty('--accent-soft','rgb('+c.map(v=>mx(v,255,.9)).join(',')+')'); st.setProperty('--accent-ink',ink); st.setProperty('--bar',hex); st.setProperty('--bar-ink',ink); }
 function applyBrand(){ const b=brand(); applyTheme(b.theme); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
 function viewSettings(){
-  const b=brand(), tab=ui.setTab==='data'?'data':'brand';
-  const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+  const b=brand(), tab=ui.setTab==='data'?'data':ui.setTab==='access'?'access':'brand';
+  const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['access','Access'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+  if(tab==='access'){ const l=accessList(), u=window.VSS?me():null; return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Who can open IT ATLAS settings and Lansweeper import.</p>'+
+    '<div class="setcard"><h2>Allowed people</h2><p class="muted" style="margin:0 0 12px">These pages sit under Project settings, so project administrators already reach them. Add people here to limit access to those named below. Leave the list empty to allow everyone who can open Project settings.</p>'+
+    (l.length?'<div class="list">'+l.map((x,i)=>'<div class="row"><span><b>'+esc(x)+'</b></span><button class="btn sm" data-act="acc-rm" data-v="'+i+'">Remove</button></div>').join('')+'</div>':'<div class="muted" style="margin:0 0 8px">No one is listed, so access is not limited.</div>')+
+    '<div class="gap" style="margin-top:12px"><input class="inp" id="acc-new" maxlength="120" placeholder="Email or sign-in name, e.g. name@company.com" autocomplete="off" aria-label="Email or sign-in name" style="width:320px"><button class="btn" data-act="acc-add">Add person</button></div>'+
+    '<p class="muted hlp" style="margin-top:10px">Adding the first person also adds you'+(u&&u[0]?' ('+esc(u[0])+')':'')+' so you are not locked out. This limits who can open these pages in IT ATLAS. It is not a server-side permission, so keep sensitive data out of the application.</p></div>'; }
   if(tab==='brand') return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Name and logo shown in the navigation, the browser tab title and the breadcrumbs.</p>'+
   '<div class="setcard"><h2>Application branding</h2>'+
   '<div class="setrow"><label for="set-name">Application name</label><div><input class="inp" id="set-name" maxlength="40" value="'+esc(b.name)+'" aria-label="Application name"><div class="muted hlp">Up to 40 characters. Changes apply immediately.</div></div></div>'+
@@ -238,14 +243,20 @@ function setLogo(file){
 }
 
 /* ---------- routing and shell ---------- */
-const ROUTES=['map','applications','inventory','import','appimport','mapping','settings'];
-const route=()=>{const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map';};
+/* Settings and Lansweeper import live in Project settings (their own hub pages, data-page on <html>); the main hub shows everything else */
+const PAGE=document.documentElement.dataset.page||'';
+const ROUTES=PAGE?[PAGE]:['map','applications','inventory','appimport','mapping'];
+const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map'; };
+const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName,u.name].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
+const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.filter(x=>typeof x==='string'&&x):[]; };
+const hasAccess=()=>{ const l=accessList(); if(!l.length||!window.VSS) return true; const u=me(); return !!u&&l.some(x=>u.includes(x.toLowerCase())); };
 function rail(){
+  if(PAGE){ document.body.classList.add('solo'); return; }
   const r=route(); setTimeout(applyBrand,0);
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
     `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
-    `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
+    `<h3>Maintain</h3>${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
 const crumbHTML=r=>'<div class="crumb2"><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
@@ -253,9 +264,10 @@ function render(){
   applyBrand(); rail(); closeDrawer(); buildDatalists();
   const r=route(), m=$('#main');
   m.className=r==='map'?'mapmode':'ado';
+  if(PAGE&&!hasAccess()){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you under IT ATLAS settings, Access.</p>'; return; }
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
-  m.innerHTML=(r==='map'||r==='applications'?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings})[r]();
+  m.innerHTML=(r==='map'||r==='applications'||PAGE?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings})[r]();
   if(r==='map') afterMap();
   if(r==='inventory') renderInvTable();
   if(r==='applications') renderAppList();
@@ -1103,7 +1115,7 @@ function emptyHTML(r){
   const hasCI=state.cis.length>0;
   return '<div class="emptyst"><h2>'+(hasCI?'Create your first application':'Start by importing your servers')+'</h2>'+
    '<p>'+(hasCI?'An application groups the tiers (web, API, database, …) and servers that deliver one business service.':'Import a Lansweeper export to fill the CI inventory, then create an application and map its tiers to those servers.')+'</p>'+
-   '<div class="gap"><button class="btn primary" data-act="app-new">New application</button><a class="btn" href="#import">Lansweeper import</a></div></div>';
+   '<div class="gap"><button class="btn primary" data-act="app-new">New application</button></div></div>';
 }
 function openAppDialog(id){
   const a=id?state.apps.find(x=>x.id===id):null, v=a||{name:'',service:'',owner:'',crit:'Medium',rto:'24 h',dataClass:'Internal',tier:'Tier 2'};
@@ -1198,6 +1210,7 @@ function validateState(d){
   }
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
+    if(d.settings.access!==undefined&&(!Array.isArray(d.settings.access)||d.settings.access.length>50||!d.settings.access.every(x=>typeof x==='string'&&x.length>0&&x.length<=120))) return 'Invalid access list.';
     if(d.settings.theme!==undefined&&!THEME_RE.test(String(d.settings.theme))) return 'Invalid theme colour.';
     if(d.settings.logo&&!safeLogo(d.settings.logo)) return 'Invalid logo (must be a PNG, JPEG or WebP data URL).';
   }
@@ -1362,8 +1375,13 @@ const acts={
   'drop-armed':t=>{ if(ui.armed) attachCI(ui.armed,t.dataset.comp,(inTier(curApp(),ui.env,ui.armed)||{}).id); },
   'pal-k':t=>{ ui.pal.k=t.dataset.v; keepScroll(render); },
   'logo-clear':()=>{ state.settings=Object.assign(brand(),{logo:''}); applyBrand(); render(); toast('Logo removed.'); },
+  'acc-add':()=>{ const i=$('#acc-new'), v=String(i&&i.value||'').trim().slice(0,120); if(!v){ toast('Enter an email or sign-in name.'); return; }
+    const l=accessList(); if(l.some(x=>x.toLowerCase()===v.toLowerCase())){ toast('Already on the list.'); return; } if(l.length>=50){ toast('The list is limited to 50 people.'); return; }
+    const u=window.VSS?me():null, add=[v]; if(!l.length&&u&&u[0]&&u[0]!==v.toLowerCase()) add.unshift(u[0]);
+    state.settings=Object.assign(brand(),{access:[...l,...add]}); render(); toast('Person added.'); },
+  'acc-rm':t=>{ const l=accessList().slice(); l.splice(+t.dataset.v,1); state.settings=Object.assign(brand(),{access:l}); render(); toast(l.length?'Person removed.':'List is empty, so access is not limited.'); },
   'theme-set':t=>{ state.settings=Object.assign(brand(),{theme:t.dataset.v}); applyBrand(); render(); toast('Theme colour updated.'); },
-  'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND,{appFields:appFields()}); applyBrand(); render(); toast('Branding reset.'); },
+  'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND,{appFields:appFields(),access:accessList()}); applyBrand(); render(); toast('Branding reset.'); },
   'inv-chip':t=>{ const v=t.dataset.v; if(ui.invF.has(v)) ui.invF.delete(v); else ui.invF.add(v); refreshInv(); },
   'inv-clear':()=>{ ui.invF.clear(); refreshInv(); },
   'inv-sort':t=>{ const k=t.dataset.v, o=ui.invSort; if(o.k===k) o.d=-o.d; else{ o.k=k; o.d=1; } refreshInv(); },
@@ -1410,6 +1428,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeDrawer(); closeDlg(); }
+  if(e.key==='Enter'&&e.target.id==='acc-new'){ e.preventDefault(); acts['acc-add'](); }
   if(e.key==='Enter'&&/^ap-(name|service|owner|rto)$/.test(e.target.id||'')){ e.preventDefault(); saveApp(); }
   if(e.key==='Enter'&&(e.target.id==='fl-proto')){ e.preventDefault(); saveFlow(); }
   
