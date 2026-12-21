@@ -527,9 +527,9 @@ main.ado .alist.compact .pill{border-radius:2px}
 }
 body{font-size:14px;color:var(--ink)}
 .mono{font-family:var(--mono);font-size:13px}
-.top{background:#0078d4;color:#fff;border-bottom:0;height:44px}
-.top .brand{background:none;color:#fff;margin:0;padding:0 18px}
-.top b,.top .brand b{color:#fff;font-weight:600;font-size:16px}
+.top{background:var(--bar);color:var(--bar-ink);border-bottom:0;height:44px}
+.top .brand{background:none;color:var(--bar-ink);margin:0;padding:0 18px}
+.top b,.top .brand b{color:var(--bar-ink);font-weight:600;font-size:16px}
 .mark{background:#fff;border-radius:2px;width:16px;height:16px}
 .top .proto{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:2px;font-weight:600}
 .rail{background:#faf9f8;border-right:1px solid var(--line);width:232px;padding:10px 0}
@@ -550,7 +550,7 @@ main.ado h2{font-size:16px;font-weight:600}
 .btn{height:32px;padding:0 12px;border:1px solid #8a8886;background:#fff;color:var(--ink);font-weight:600;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
 .btn:hover{background:#f3f2f1}
 .btn.primary,.bigbtn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.primary:hover,.bigbtn.primary:hover{background:#106ebe;border-color:#106ebe;filter:none}
+.btn.primary:hover,.bigbtn.primary:hover{filter:brightness(.9)}
 .btn.sm{height:26px;padding:0 9px;font-size:13px}
 .bigbtn.tint{background:#fff;color:var(--ink);border:1px solid #8a8886} .bigbtn{padding:8px;font-weight:600}
 .inp,select.inp{border:1px solid #8a8886;height:32px;padding:0 9px;background:#fff}
@@ -605,7 +605,7 @@ main.ado .alist.compact .empty{height:80px;text-align:center;color:var(--muted)}
 .setrow>label{font-weight:600;padding-top:6px}
 .setrow .inp{width:100%;max-width:420px}
 .hlp{font-size:12.5px;margin-top:6px}
-.brandprev{background:#0078d4;color:#fff;border-radius:2px;padding:8px 6px;display:inline-block;min-width:260px}
+.brandprev{background:var(--bar);color:var(--bar-ink);border-radius:2px;padding:8px 6px;display:inline-block;min-width:260px}
 .brandprev .brand{background:none;color:#fff;padding:0 12px;display:flex;align-items:center;gap:10px}
 .brandprev .brand b{color:#fff;font-weight:600;font-size:16px}
 main.ado .ptitle .cbtn{align-self:center}
@@ -719,4 +719,5 @@ body.hosted .railbrand{display:flex}
 .emptyst .gap{justify-content:center}
 .stbar{font-size:12px;color:var(--muted);margin-left:8px}
 
-.stabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 14px}.stabs button{border:0;background:none;padding:8px 14px;font:inherit;color:var(--mut,#605e5c);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}.stabs button:hover{background:#f3f2f1}.stabs button.on{color:#0078d4;border-bottom-color:#0078d4;font-weight:600}
+.stabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 14px}.stabs button{border:0;background:none;padding:8px 14px;font:inherit;color:var(--mut,#605e5c);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}.stabs button:hover{background:#f3f2f1}.stabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.sw2{width:28px;height:28px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.sw2.on{box-shadow:0 0 0 2px var(--ink)}#set-theme{width:46px;height:30px;padding:0;border:1px solid var(--line);background:none}

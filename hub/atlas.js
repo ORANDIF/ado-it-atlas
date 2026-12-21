@@ -194,13 +194,17 @@ const statePill=s=>pill(s==='Attested'?'ok':s==='Mapped'?'info':s==='Discovered'
 function toast(t){ const el=$('#toast'); el.textContent=t; el.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>el.hidden=true,3200); }
 
 /* ---------- branding (configurable in Settings) ---------- */
-const DEF_BRAND={name:'IT ATLAS',logo:''};
+const DEF_BRAND={name:'IT ATLAS',logo:'',theme:'#0078d4'};
+const THEME_RE=/^#[0-9a-fA-F]{6}$/;
+const THEMES=[['#0078d4','Azure blue'],['#038387','Teal'],['#107c10','Green'],['#5c2d91','Purple'],['#a4262c','Crimson'],['#ca5010','Orange'],['#44546a','Slate']];
 const LOGO_RE=/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/;
 const safeLogo=v=>(typeof v==='string'&&v.length<=400000&&LOGO_RE.test(v))?v:'';
-const brand=()=>{ const b=Object.assign({},DEF_BRAND,(state&&state.settings)||{}); b.logo=safeLogo(b.logo); b.name=String(b.name==null?DEF_BRAND.name:b.name).slice(0,40); return b; };
+const brand=()=>{ const b=Object.assign({},DEF_BRAND,(state&&state.settings)||{}); b.logo=safeLogo(b.logo); b.theme=THEME_RE.test(b.theme)?b.theme.toLowerCase():DEF_BRAND.theme; b.name=String(b.name==null?DEF_BRAND.name:b.name).slice(0,40); return b; };
 const DEFAULT_LOGO='../images/logo.png';
 function brandInner(b){ return '<span class="blogo"><img src="'+(b.logo?esc(safeLogo(b.logo)):DEFAULT_LOGO)+'" alt=""></span><b>'+esc(b.name)+'</b>'; }
-function applyBrand(){ const b=brand(); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
+function applyTheme(hex){ const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)), mx=(v,t,k)=>Math.round(v+(t-v)*k), lum=(.299*c[0]+.587*c[1]+.114*c[2])/255, st=document.documentElement.style, ink=lum>.62?'#201f1e':'#ffffff';
+  st.setProperty('--accent',hex); st.setProperty('--accent-soft','rgb('+c.map(v=>mx(v,255,.9)).join(',')+')'); st.setProperty('--accent-ink',ink); st.setProperty('--bar',hex); st.setProperty('--bar-ink',ink); }
+function applyBrand(){ const b=brand(); applyTheme(b.theme); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
 function viewSettings(){
   const b=brand(), tab=ui.setTab==='data'?'data':'brand';
   const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
@@ -210,6 +214,7 @@ function viewSettings(){
   '<div class="setrow"><label>Logo</label><div><div class="gap"><label class="btn" for="set-logo">Upload logo</label><input type="file" id="set-logo" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>'+(b.logo?'<button class="btn" data-act="logo-clear">Remove logo</button>':'')+'</div><div class="muted hlp">PNG, JPG, SVG or WebP. It is scaled down to fit the navigation and shown directly in the navigation at 30 px high with no frame.</div></div></div>'+
   '<div class="setrow"><label>Preview</label><div><div class="brandprev"><div class="brand" id="brand-prev">'+brandInner(b)+'</div></div></div></div>'+
   '<div class="bar" style="margin:14px 0 0"><button class="btn" data-act="brand-reset">Reset to default</button></div></div>'+
+  '<div class="setcard" style="margin-top:18px"><h2>Theme colour</h2><p class="muted" style="margin:0 0 12px">Changes the top bar, buttons and highlights. The default is the Azure DevOps blue.</p><div class="gap" style="margin-bottom:12px">'+THEMES.map(x=>'<button class="sw2'+(b.theme===x[0]?' on':'')+'" style="background:'+x[0]+'" data-act="theme-set" data-v="'+x[0]+'" title="'+x[1]+'" aria-label="'+x[1]+'"></button>').join('')+'</div><div class="gap"><label for="set-theme">Custom colour</label><input type="color" id="set-theme" value="'+b.theme+'" aria-label="Custom colour"><input class="inp" id="set-theme-hex" maxlength="7" style="width:110px" value="'+b.theme+'" aria-label="Hex colour"><button class="btn" data-act="theme-set" data-v="#0078d4">Reset to Azure blue</button></div></div>'+
   '';
   return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Where your data lives, backup and restore, and sample data.</p>'+
   '<div class="setcard"><h2>Data</h2><p class="muted" style="margin:0 0 12px">Everything is stored in this Azure DevOps collection (Extension Data Service) and shared with everyone who can open IT ATLAS. <span id="savestat" class="stbar"></span></p>'+
@@ -1193,6 +1198,7 @@ function validateState(d){
   }
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
+    if(d.settings.theme!==undefined&&!THEME_RE.test(String(d.settings.theme))) return 'Invalid theme colour.';
     if(d.settings.logo&&!safeLogo(d.settings.logo)) return 'Invalid logo (must be a PNG, JPEG or WebP data URL).';
   }
   if(d.stash!==undefined){
@@ -1356,6 +1362,7 @@ const acts={
   'drop-armed':t=>{ if(ui.armed) attachCI(ui.armed,t.dataset.comp,(inTier(curApp(),ui.env,ui.armed)||{}).id); },
   'pal-k':t=>{ ui.pal.k=t.dataset.v; keepScroll(render); },
   'logo-clear':()=>{ state.settings=Object.assign(brand(),{logo:''}); applyBrand(); render(); toast('Logo removed.'); },
+  'theme-set':t=>{ state.settings=Object.assign(brand(),{theme:t.dataset.v}); applyBrand(); render(); toast('Theme colour updated.'); },
   'brand-reset':()=>{ state.settings=Object.assign({},DEF_BRAND,{appFields:appFields()}); applyBrand(); render(); toast('Branding reset.'); },
   'inv-chip':t=>{ const v=t.dataset.v; if(ui.invF.has(v)) ui.invF.delete(v); else ui.invF.add(v); refreshInv(); },
   'inv-clear':()=>{ ui.invF.clear(); refreshInv(); },
@@ -1417,7 +1424,7 @@ const binds={
   'inv-h':t=>{ ui.inv.h=t.value; renderInvTable(); },
   'inv-unm':t=>{ ui.inv.unm=t.checked; renderInvTable(); }
 };
-document.addEventListener('input',e=>{ if(e.target.id==='pal-q'){ ui.pal.q=e.target.value; renderPal(); return; }  if(e.target.id==='set-name'){ state.settings=Object.assign(brand(),{name:e.target.value.trim()||DEF_BRAND.name}); applyBrand(); return; }  if(e.target.id==='inv-q'){ ui.inv.q=e.target.value; renderInvTable(); } if(e.target.id==='app-q'){ ui.appq=e.target.value; renderAppList(); } });
+document.addEventListener('input',e=>{ if(e.target.id==='pal-q'){ ui.pal.q=e.target.value; renderPal(); return; }  if(e.target.id==='set-theme'){ state.settings=Object.assign(brand(),{theme:e.target.value}); applyBrand(); return; }  if(e.target.id==='set-name'){ state.settings=Object.assign(brand(),{name:e.target.value.trim()||DEF_BRAND.name}); applyBrand(); return; }  if(e.target.id==='inv-q'){ ui.inv.q=e.target.value; renderInvTable(); } if(e.target.id==='app-q'){ ui.appq=e.target.value; renderAppList(); } });
 document.addEventListener('change',e=>{
   const t=e.target, b=t.dataset&&t.dataset.bind; if(b&&binds[b]) binds[b](t);
   if(t.dataset&&t.dataset.stype){ const id=t.dataset.stype, inp=$('#'+id); ui.stype[id]=t.value; inp.setAttribute('list','dl-'+t.value); inp.placeholder=PH[t.value]||'Search'; inp.focus(); if(id==='inv-q') renderInvTable(); if(id==='app-q') renderAppList(); return; }
@@ -1441,3 +1448,4 @@ function boot(d){
   if(!d&&!Store.blocked) Store.touch();
 }
 Store.init(boot);
+document.addEventListener('change',e=>{ const t=e.target; if(t.id==='set-theme'){ render(); toast('Theme colour updated.'); } else if(t.id==='set-theme-hex'){ const v=t.value.trim(); if(THEME_RE.test(v)){ state.settings=Object.assign(brand(),{theme:v.toLowerCase()}); applyBrand(); render(); toast('Theme colour updated.'); } else { toast('Use a hex colour such as #0078d4.'); t.value=brand().theme; } } });
