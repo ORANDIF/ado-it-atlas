@@ -216,7 +216,7 @@ async function accSearch(q){
   try{ if(!teamsCache) teamsCache=(await api('_apis/projects/'+ctx().project.id+'/teams?$top=200&api-version=6.0')).value||[];
     teamsCache.filter(t=>String(t.name).toLowerCase().includes(q.toLowerCase())).slice(0,8).forEach(t=>out.push({t:'t',n:String(t.name),k:String(t.id)})); }catch(e){ err='Could not load teams.'; }
   try{ const rs=await api('_apis/IdentityPicker/Identities?api-version=5.0-preview.1',{method:'POST',body:JSON.stringify({query:q,identityTypes:['user'],operationScopes:['ims','source'],options:{MinResults:5,MaxResults:12},properties:['DisplayName','Mail','SamAccountName']})});
-    (((rs.results||[])[0]||{}).identities||[]).filter(i=>String(i.entityType||'user').toLowerCase()==='user').slice(0,10).forEach(i=>{ const k=String(i.mail||i.samAccountName||i.displayName||'').toLowerCase(); if(k) out.push({t:'u',n:String(i.displayName||i.mail||k),k}); }); }catch(e){ err=(err?err+' ':'')+'Could not search people.'; }
+    (((rs.results||[])[0]||{}).identities||[]).filter(i=>String(i.entityType||'user').toLowerCase()==='user').slice(0,10).forEach(i=>{ const k=String(i.mail||i.samAccountName||'').toLowerCase(); if(k) out.push({t:'u',n:String(i.displayName||i.mail||k),k}); }); }catch(e){ err=(err?err+' ':'')+'Could not search people.'; }
   if($('#acc-q')&&$('#acc-q').value.trim()!==q) return;
   ui.accRes=out; box.innerHTML=out.map((x,i)=>'<button class="accopt" data-act="acc-pick" data-v="'+i+'"><span class="pill">'+(x.t==='t'?'Team':'Person')+'</span> <b>'+esc(x.n)+'</b>'+(x.t==='u'?' <span class="muted">'+esc(x.k)+'</span>':'')+'</button>').join('')+(err?'<div class="muted hlp">'+esc(err)+' You can still add by email below.</div>':'')+(!out.length&&!err?'<div class="muted hlp">No match.</div>':''); }
 function applyTheme(hex){ const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)), mx=(v,t,k)=>Math.round(v+(t-v)*k), lum=(.299*c[0]+.587*c[1]+.114*c[2])/255, st=document.documentElement.style, ink=lum>.62?'#201f1e':'#ffffff';
@@ -266,7 +266,7 @@ function setLogo(file){
 const PAGE=document.documentElement.dataset.page||'';
 const ROUTES=PAGE?[PAGE]:['map','neuro','applications','inventory','appimport','mapping'];
 const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map'; };
-const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName,u.name].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
+const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
 const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:x.toLowerCase().slice(0,120)}; } if(x&&typeof x==='object'&&(x.t==='u'||x.t==='t')&&typeof x.n==='string'&&x.n&&typeof x.k==='string'&&x.k) return {t:x.t,n:x.n.slice(0,120),k:x.k.slice(0,120)}; return null; };
 const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.map(normAcc).filter(Boolean):[]; };
 const ctx=()=>{ try{ return window.VSS&&VSS.getWebContext?VSS.getWebContext():null; }catch(e){ return null; } };
@@ -276,7 +276,7 @@ let accessState=null, accessErr=false, teamsCache=null;
 async function checkAccess(){
   const l=accessList(); accessErr=false; if(!l.length||!window.VSS){ accessState=true; return; }
   const u=me()||[], c=ctx(), uid=c&&c.user&&c.user.id;
-  if(l.some(x=>x.t==='u'&&(u.includes(x.k.toLowerCase())||u.includes(x.n.toLowerCase())))){ accessState=true; return; }
+  if(l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase()))){ accessState=true; return; }
   for(const t of l.filter(x=>x.t==='t')){
     try{ const rs=await api('_apis/projects/'+c.project.id+'/teams/'+encodeURIComponent(t.k)+'/members?$top=1000&api-version=6.0');
       if((rs.value||[]).some(m=>m.identity&&(m.identity.id===uid||u.includes(String(m.identity.uniqueName||'').toLowerCase())))){ accessState=true; return; } }catch(e){ accessErr=true; }
@@ -1495,7 +1495,7 @@ const nmName=()=>{ const n=state&&state.settings&&state.settings.mapName; return
 const nmCol=c=>c.type==='Server'?1:c.type==='Hypervisor'?2:3;
 const NM_COLS=['Applications','Servers','Hosts','Storage and network'];
 const nmTone=h=>h==='ok'?'ok':h==='eol'?'crit':h==='unk'?'mute':'warn';
-const nmCanEdit=()=>{ if(state.demo) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&(u.includes(x.k.toLowerCase())||u.includes(x.n.toLowerCase()))); };
+const nmCanEdit=()=>{ if(state.demo) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase())); };
 function nmAppHealth(a){ const hs=appCIs(a).map(n=>health(state.cis.find(c=>c.name===n))); if(!hs.length) return 'unk'; if(hs.includes('eol')) return 'eol'; if(hs.includes('seen')||hs.includes('soon')) return 'soon'; return hs.includes('ok')?'ok':'unk'; }
 function nmGraph(){
   const nodes=new Map(), edges=[], em=new Map(), byName=new Map(state.cis.map(c=>[c.name,c]));
