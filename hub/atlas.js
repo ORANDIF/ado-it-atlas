@@ -243,7 +243,7 @@ function rail(){
     `<h3>Maintain</h3>${item('import','Lansweeper import','upload')}${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}${item('settings','Settings','gear')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
-const crumbHTML=r=>'<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
+const crumbHTML=r=>'<div class="crumb2"><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
 function render(){
   applyBrand(); rail(); closeDrawer(); buildDatalists();
   const r=route(), m=$('#main');
