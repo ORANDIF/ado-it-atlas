@@ -3,6 +3,8 @@ const TODAY_S='2026-12-20';
 const TODAY=new Date(TODAY_S+'T00:00:00Z');
 const DAY=864e5;
 const dateAgo=n=>new Date(TODAY.getTime()-n*DAY).toISOString().slice(0,10);
+const fd=v=>/^\d{4}-\d{2}-\d{2}/.test(String(v||''))?String(v).slice(8,10)+'/'+String(v).slice(5,7)+'/'+String(v).slice(0,4):(v||'');
+const toIso=t=>{t=String(t||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);if(!m)return t;const i=m[3]+'-'+m[2]+'-'+m[1],d=new Date(i+'T00:00:00Z');return !isNaN(d)&&d.toISOString().slice(0,10)===i?i:t;};
 const daysAgo=s=>Math.round((TODAY-new Date(s+'T00:00:00Z'))/DAY);
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -33,9 +35,9 @@ function lifecycle(os){
 function lifeText(os){
   const l=lifecycle(os);
   if(l.state==='none') return 'No lifecycle rule for this OS';
-  if(l.state==='eol') return 'Support ended '+l.date+' ('+l.days+' d ago)';
-  if(l.state==='soon') return 'Support ends '+l.date+' (in '+l.days+' d)';
-  return 'Supported until '+l.date;
+  if(l.state==='eol') return 'Support ended '+fd(l.date)+' ('+l.days+' d ago)';
+  if(l.state==='soon') return 'Support ends '+fd(l.date)+' (in '+l.days+' d)';
+  return 'Supported until '+fd(l.date);
 }
 const status=c=>(c.missing||daysAgo(c.lastSeen)>30)?'Not seen':'Active';
 function health(c){
@@ -134,7 +136,7 @@ function seed(){
       C('db','db','Reporting database','SQL Server 2012','1433',['BRN-DB-07'],[])],
      flows:[F('sv','db','TDS 1433')]}
   ];
-  return {cis,apps,nextId:n,importLog:[{when:'12 Dec 2026 · 06:00',text:'Initial load: 40 CIs from Lansweeper export (40 new)'}]};
+  return {cis,apps,nextId:n,importLog:[{when:'12/12/2026 06:00',text:'Initial load: 40 CIs from Lansweeper export (40 new)'}]};
 }
 
 /* ---------- state ---------- */
@@ -356,7 +358,7 @@ function renderAppList(){
     return '<tr class="arow" data-act="open-app" data-app="'+a.id+'" tabindex="0"><td><b class="an">'+esc(a.name)+'</b>'+(m.hits.length?'<small class="hits">Matches: '+esc(m.hits.slice(0,3).join(', '))+(m.hits.length>3?' +'+(m.hits.length-3):'')+'</small>':'')+'</td>'+
     (ui.appGroup?'':'<td>'+esc(a.service)+'</td>')+
     '<td>'+critPill(a.crit)+'</td><td>'+esc(a.owner)+'</td><td>'+esc(a.rto)+'</td><td>'+esc(a.dataClass)+'</td>'+appFields().map(f=>'<td>'+esc(fieldVal(a,f.key))+'</td>').join('')+'<td class="r">'+s.n+'</td>'+
-    '<td class="r">'+cnt(s.eol,'bad')+'</td><td class="r">'+(s.soon?'<b class="mid">'+s.soon+'</b><small class="inl">'+soonDates[0]+'</small>':'<span class="dash">–</span>')+'</td><td class="r">'+cnt(s.seen,'mid')+'</td>'+
+    '<td class="r">'+cnt(s.eol,'bad')+'</td><td class="r">'+(s.soon?'<b class="mid">'+s.soon+'</b><small class="inl">'+fd(soonDates[0])+'</small>':'<span class="dash">–</span>')+'</td><td class="r">'+cnt(s.seen,'mid')+'</td>'+
     '<td><span class="hcell '+drc+'">'+s.dr+' of '+s.total+'</span></td>'+
     '<td><div class="hcell">'+hbarHTML(appCIs(a))+'<span class="'+(s.eol?'bad':need?'mid':'okc')+'">'+(need?need+' to fix':'Healthy')+'</span></div></td></tr>';
   };
@@ -739,7 +741,7 @@ function inspCI(name){
   if(!r.length) r.push(['ok',(x.os?lifeText(x.os)+'. ':'')+'Last seen '+daysAgo(x.lastSeen)+' days ago.']);
   const link=n=>n?'<button class="linkbtn mono" data-act="sel" data-v="ci:'+esc(n)+'">'+esc(n)+'</button>':'—';
   return topH(esc(x.id)+' · '+esc(x.type)+(x.kind?' · '+esc(x.kind):''),true)+chipH(lvlOf(r))+'<h2 class="big mono">'+esc(x.name)+'</h2>'+
-  tilesH([tile('IP address',esc(x.ip),'mono'),tile('Network zone',zoneOf(x.ip)),tile('Serial',esc(x.serial),'mono'),tile('Last seen',x.lastSeen),tile('OS / firmware',esc(x.os||'—'),'wide'),tile('Model',esc(x.model||'—'),'wide'),tile('Hosted on',link(x.host)),tile('Connected to',link(x.switch))])+
+  tilesH([tile('IP address',esc(x.ip),'mono'),tile('Network zone',zoneOf(x.ip)),tile('Serial',esc(x.serial),'mono'),tile('Last seen',fd(x.lastSeen)),tile('OS / firmware',esc(x.os||'—'),'wide'),tile('Model',esc(x.model||'—'),'wide'),tile('Hosted on',link(x.host)),tile('Connected to',link(x.switch))])+
   whyH(r)+impactBlock()+
   ih('Used by')+'<div class="ilist">'+(maps.length?maps.map(m=>'<button class="irow" data-act="open-ci-in" data-app="'+m.app.id+'" data-comp="'+m.comp.id+'" data-env="'+esc(m.env)+'" data-v="'+esc(name)+'"><span class="ir-t"><b>'+esc(m.app.name)+'</b><small>'+esc(m.comp.name)+' · '+(m.env==='dr'?'DR':'Production')+'</small></span></button>').join(''):'<div class="muted">Not mapped to an application.</div>')+'</div>'+
   '<div class="bigbtns">'+(maps.length?'':'<button class="bigbtn primary" data-act="go-mapping">Map this CI</button>')+'<button class="bigbtn '+(maps.length?'primary':'tint')+'" data-act="open-inv" data-v="'+esc(name)+'">Open in inventory</button></div>';
@@ -761,7 +763,7 @@ function drawerCI(name){
   openDrawer(`<div class="dr-top"><div><h2 class="mono">${esc(c.name)}</h2><div class="gap">${pill('info',c.type+(c.kind?' · '+c.kind:''))}${pill(HPILL[h],HLABEL[h])}</div></div><button class="btn sm" data-act="close">Close</button></div>
   <dl class="kv"><dt>CMDB ID</dt><dd class="mono">${esc(c.id)}</dd><dt>IP address</dt><dd class="mono">${esc(c.ip)}</dd><dt>Network zone</dt><dd>${zoneOf(c.ip)} <span class="muted">(from subnet lookup)</span></dd>
   <dt>Serial (match key)</dt><dd class="mono">${esc(c.serial)}</dd><dt>OS / firmware</dt><dd>${esc(c.os||'—')}<br><span class="muted">${esc(c.os?lifeText(c.os):'')}</span></dd><dt>Model</dt><dd>${esc(c.model||'—')}</dd>
-  <dt>Hosted on</dt><dd>${link(c.host)}</dd><dt>Connected to</dt><dd>${link(c.switch)}</dd><dt>Last seen</dt><dd>${esc(c.lastSeen)} <span class="muted">(${daysAgo(c.lastSeen)} d ago)${c.missing?' · missing from latest export':''}</span></dd><dt>Source</dt><dd>Lansweeper export</dd></dl>
+  <dt>Hosted on</dt><dd>${link(c.host)}</dd><dt>Connected to</dt><dd>${link(c.switch)}</dd><dt>Last seen</dt><dd>${esc(fd(c.lastSeen))} <span class="muted">(${daysAgo(c.lastSeen)} d ago)${c.missing?' · missing from latest export':''}</span></dd><dt>Source</dt><dd>Lansweeper export</dd></dl>
   <h2>Mapped to</h2>${mapHtml}`);
 }
 
@@ -841,10 +843,10 @@ function analyze(text){
   const get=(r,k)=>{const i=H.indexOf(k); return i<0?'':(r[i]||'').trim();};
   const seenSerial=new Set(), list=[];
   rows.slice(1).forEach((r,idx)=>{
-    const row={name:get(r,'assetname'),ip:get(r,'ipaddress'),serial:get(r,'serialnumber'),type:get(r,'assettype')||'Server',os:get(r,'os'),model:get(r,'model'),host:get(r,'hostedon'),switch:get(r,'switch'),lastSeen:get(r,'lastseen')||TODAY_S};
+    const row={name:get(r,'assetname'),ip:get(r,'ipaddress'),serial:get(r,'serialnumber'),type:get(r,'assettype')||'Server',os:get(r,'os'),model:get(r,'model'),host:get(r,'hostedon'),switch:get(r,'switch'),lastSeen:toIso(get(r,'lastseen'))||TODAY_S};
     const e={line:idx+2,row};
     let why='';
-    if(!row.name) why='Missing asset name'; else if(!row.serial) why='Missing serial number (match key)'; else if(!validIp(row.ip)) why='Invalid IP address'; else if(!CI_TYPES.includes(row.type)) why='Unknown asset type '+row.type; else if(!/^\d{4}-\d{2}-\d{2}$/.test(row.lastSeen)||isNaN(new Date(row.lastSeen))) why='LastSeen must be YYYY-MM-DD'; else if(seenSerial.has(row.serial)) why='Duplicate serial in file';
+    if(!row.name) why='Missing asset name'; else if(!row.serial) why='Missing serial number (match key)'; else if(!validIp(row.ip)) why='Invalid IP address'; else if(!CI_TYPES.includes(row.type)) why='Unknown asset type '+row.type; else if(!/^\d{4}-\d{2}-\d{2}$/.test(row.lastSeen)||isNaN(new Date(row.lastSeen))) why='LastSeen must be DD/MM/YYYY'; else if(seenSerial.has(row.serial)) why='Duplicate serial in file';
     if(why){ e.action='rejected'; e.note=why; list.push(e); return; }
     seenSerial.add(row.serial);
     const ex=state.cis.find(c=>c.serial===row.serial);
@@ -935,7 +937,7 @@ function applyImport(){
     else if(x.action==='changed'){ const c=state.cis.find(k=>k.serial===x.row.serial); Object.assign(c,{name:x.row.name,ip:x.row.ip,os:x.row.os,model:x.row.model,host:x.row.host,switch:x.row.switch,lastSeen:x.row.lastSeen,missing:false}); nc++; }
   });
   let nm=0; if(flag) r.missing.forEach(c=>{c.missing=true;nm++;});
-  const t=new Date(); state.importLog.unshift({when:'20 Dec 2026 · '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),text:nn+' new, '+nc+' updated, '+nm+' flagged not seen, '+r.list.filter(x=>x.action==='rejected').length+' rejected'});
+  const t=new Date(); state.importLog.unshift({when:fd(TODAY_S)+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),text:nn+' new, '+nc+' updated, '+nm+' flagged not seen, '+r.list.filter(x=>x.action==='rejected').length+' rejected'});
   ui.imp.res=analyze(ui.imp.csv); render(); toast('Import applied: '+nn+' new, '+nc+' updated, '+nm+' flagged not seen.');
 }
 
@@ -1351,7 +1353,7 @@ function applyAppImport(){
       a.custom=Object.assign({},a.custom,clean(x.row.custom)); nc++; }
   });
   const nr=r.list.filter(x=>x.action==='rejected').length;
-  state.importLog.unshift({when:new Date().toISOString().slice(0,16).replace('T',' '),text:'Applications: '+nn+' new, '+nc+' updated, '+nr+' rejected'});
+  state.importLog.unshift({when:fd(new Date().toISOString().slice(0,10))+' '+new Date().toISOString().slice(11,16),text:'Applications: '+nn+' new, '+nc+' updated, '+nr+' rejected'});
   if(!ui.app&&state.apps[0]) ui.app=state.apps[0].id;
   ui.aimp.res=analyzeApps(ui.aimp.csv); render(); toast('Import applied: '+nn+' new, '+nc+' updated.');
 }
