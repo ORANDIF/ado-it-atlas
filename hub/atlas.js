@@ -265,7 +265,7 @@ function setLogo(file){
 /* ---------- routing and shell ---------- */
 /* Settings and Lansweeper import live in Project settings (their own hub pages, data-page on <html>); the main hub shows everything else */
 const PAGE=document.documentElement.dataset.page||'';
-const ROUTES=PAGE?[PAGE]:['map','neuro','applications','inventory','appimport','mapping'];
+const ROUTES=PAGE?[PAGE]:['map','neuro','applications','inventory'];
 const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map'; };
 const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
 const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:x.toLowerCase().slice(0,120)}; } if(x&&typeof x==='object'&&(x.t==='u'||x.t==='t')&&typeof x.n==='string'&&x.n&&typeof x.k==='string'&&x.k) return {t:x.t,n:x.n.slice(0,120),k:x.k.slice(0,120)}; return null; };
@@ -290,7 +290,7 @@ function rail(){
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
     `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
-    wiBox()+`<h3>Maintain</h3>${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
+    wiBox()+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
 Object.defineProperty(RLAB,'neuro',{get:()=>['Explore',nmName()],enumerable:true});
@@ -303,6 +303,7 @@ function render(){
   if(PAGE&&!accessState){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you (or your team) under IT ATLAS settings, Access.</p>'+(accessErr?'<p class="muted">Team membership could not be checked, so access was denied.</p>':''); return; }
   if((!PAGE||PAGE==='import')&&WILOAD){ m.className='ado'; m.innerHTML='<p class="lead" style="margin-top:20px">Loading work items…</p>'; return; }
   if(PAGE==='import'&&wiCfg().enabled&&!LIVE){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">The work items could not be read, so the import is unavailable.</p>'+(WIERR?'<p class="muted">'+esc(WIERR)+'</p>':'')+'<div class="gap"><button class="btn" data-act="wi-reload">Try again</button></div>'; return; }
+  if((PAGE==='appimport'||PAGE==='mapping')&&wiCfg().enabled){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>'+RLAB[PAGE][1]+'</h1></div><p class="lead">Not used while IT ATLAS reads applications, CIs and links from work items. Change them as work items, or use IT NeuroMap, then reload.</p>'; return; }
   if(LIVE&&(r==='mapping'||r==='appimport')){ m.className='ado'; m.innerHTML=crumbHTML(r)+'<div class="ptitle"><h1>'+RLAB[r][1]+'</h1></div><p class="lead">'+WI_LOCK+'</p>'; return; }
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
@@ -396,7 +397,7 @@ function appChips(){
 }
 function viewApplications(){
   return '<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
-  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><a class="cbtn" href="#appimport">Import</a><button class="cbtn" data-act="open-portfolio">'+ico('graph',16)+'Service map</button></div>'+
+  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><button class="cbtn" data-act="open-portfolio">'+ico('graph',16)+'Service map</button></div>'+
   '<div class="fbar">'+searchHTML('app-q',STYPES,ui.appq)+'<span class="sp"></span><span class="muted" id="app-count"></span></div>'+
   '<div class="fchips" id="app-chips">'+appChips()+'</div>'+
   '<div class="alist-wrap"><table class="alist compact"><thead id="app-head">'+appHead()+'</thead><tbody id="app-body"></tbody></table></div>';
@@ -786,7 +787,7 @@ function inspComp(id){
   whyH(r)+impactBlock()+
   (c.tier==='client'?'':ih(items.length+' '+(ui.env==='dr'?'DR':'production')+' CIs')+'<div class="ilist">'+(items.map(nm=>{const x=ci(nm),h=health(x); return irow('ci:'+nm,nm,x?x.ip+' · '+(x.os||x.model):'Not in CMDB',pill(HPILL[h],HLABEL[h]));}).join('')||'<div class="muted">Nothing mapped yet.</div>')+'</div>')+
   ih('Traffic')+'<div class="ilist">'+ins.map(f=>irow('c:'+f.from,cn(f.from),'sends '+f.label+' to this','')).join('')+outs.map(f=>irow('c:'+f.to,cn(f.to),'this sends '+f.label,'')).join('')+((ins.length+outs.length)?'':'<div class="muted">No flows drawn.</div>')+'</div>'+
-  '<div class="bigbtns"><button class="bigbtn primary" data-act="edit-map" data-app="'+app.id+'">Edit mapping</button></div>';
+  '';
 }
 function inspCI(name){
   const x=ci(name); if(!x) return topH('Not found',true)+'<h2 class="big">'+esc(name)+'</h2><p class="muted">Not in the CMDB.</p>';
@@ -801,7 +802,7 @@ function inspCI(name){
   tilesH([tile('IP address',esc(x.ip),'mono'),tile('Network zone',zoneOf(x.ip)),tile('Serial',esc(x.serial),'mono'),tile('Last seen',fd(x.lastSeen)),tile('OS / firmware',esc(x.os||'—'),'wide'),tile('Model',esc(x.model||'—'),'wide'),tile('Hosted on',link(x.host)),tile('Connected to',link(x.switch))])+
   whyH(r)+impactBlock()+
   ih('Used by')+'<div class="ilist">'+(maps.length?maps.map(m=>'<button class="irow" data-act="open-ci-in" data-app="'+m.app.id+'" data-comp="'+m.comp.id+'" data-env="'+esc(m.env)+'" data-v="'+esc(name)+'"><span class="ir-t"><b>'+esc(m.app.name)+'</b><small>'+esc(m.comp.name)+' · '+(m.env==='dr'?'DR':'Production')+'</small></span></button>').join(''):'<div class="muted">Not mapped to an application.</div>')+'</div>'+
-  '<div class="bigbtns">'+(maps.length?'':'<button class="bigbtn primary" data-act="go-mapping">Map this CI</button>')+'<button class="bigbtn '+(maps.length?'primary':'tint')+'" data-act="open-inv" data-v="'+esc(name)+'">Open in inventory</button></div>';
+  '<div class="bigbtns">'+'<button class="bigbtn '+(maps.length?'primary':'tint')+'" data-act="open-inv" data-v="'+esc(name)+'">Open in inventory</button></div>';
 }
 function renderInspector(){
   const el=$('#insp'); if(!el) return; const s=ui.sel;
@@ -1154,7 +1155,7 @@ const CRITS=['Critical','High','Medium','Low'], DCLS=['Public','Internal','Confi
 function emptyHTML(r){
   const hasCI=state.cis.length>0;
   return '<div class="emptyst"><h2>'+(hasCI?'Create your first application':'Start by importing your servers')+'</h2>'+
-   '<p>'+(hasCI?'An application groups the tiers (web, API, database, …) and servers that deliver one business service.':'Import a Lansweeper export to fill the CI inventory, then create an application and map its tiers to those servers.')+'</p>'+
+   '<p>'+(hasCI?'An application groups the tiers (web, API, database, …) and servers that deliver one business service.':'Import a Lansweeper export (Project settings, IT ATLAS Lansweeper import) to fill the CI inventory, then create an application and map its tiers to those servers (Project settings, IT ATLAS mapping).')+'</p>'+
    '<div class="gap"><button class="btn primary" data-act="app-new">New application</button></div></div>';
 }
 function openAppDialog(id){

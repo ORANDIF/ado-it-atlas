@@ -791,3 +791,4 @@ body.hosted .railbrand{display:flex}
 
 .demobox.wibox{background:var(--accent-soft);border-color:var(--line);color:var(--ink)}
 .setcard table.alist{width:100%;table-layout:fixed}.setcard table.alist td,.setcard table.alist th{white-space:normal;word-break:break-word;vertical-align:top}
+.solo a[href^="#"],.solo [data-act="open-arch"]{display:none!important}
