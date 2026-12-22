@@ -175,7 +175,7 @@ addEventListener('resize',applyZoom);if(window.ResizeObserver)new ResizeObserver
 
 /* ---------- branding, shell and routing ---------- */
 let BR=Object.assign({},DEF_SETTINGS.brand);
-const brandMark=()=>'<span class="logo"'+(BR.logo?' style="background:none;box-shadow:none"':' style="background:linear-gradient(145deg,'+BR.accent+'cc,'+BR.accent+')"')+'>'+(BR.logo?'<img src="'+BR.logo+'" alt="">':ic('graph'))+'</span>';
+const brandMark=()=>'<span class="logo"'+' style="background:none;box-shadow:none"><img src="'+(BR.logo||DEFAULT_LOGO)+'" alt="">'+'</span>';
 const defaultMapApp=()=>APPS.slice().sort((a,b)=>affected(b).n-affected(a).n||a.name.localeCompare(b.name))[0];
 const NV=[['overview','Overview','house'],['portfolio','Portfolio','chart'],['apps','Applications','list'],['map','Dependencies','graph']];
 function shell(r){

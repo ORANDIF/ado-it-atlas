@@ -24,6 +24,7 @@ const SKEY='it-atlas-settings';
 /* Settings live in shared storage that any signed-in user could write to, so everything is checked again on load. */
 const LOGO_RE=/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+\/]+={0,2}$/;
 const CUR_RE=/^[A-Za-z0-9$€£¥ .\-]{0,8}$/;
+const DEFAULT_LOGO='../images/logo.png';
 const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
 async function loadSettings(){
   let s={};

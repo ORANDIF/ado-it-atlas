@@ -1,7 +1,7 @@
 /* IT ATLAS settings. Project administrators only. Stored with the Extension Data Service; nothing is written to work items. */
 const SWATCH=[['#7b1e3a','Maroon'],['#0078d4','Azure blue'],['#5856d6','Indigo'],['#30b0c7','Teal'],['#3a3a3c','Graphite'],['#bf5af2','Violet']];
 let S=null,PROJECTS=[],TYPES=[],FIELDS_LIST=[],AUTO={},DRAFT=null,SAVED=false;
-const brandMarkS=b=>'<span class="logo"'+(b.logo?' style="background:none;box-shadow:none"':' style="background:linear-gradient(145deg,'+b.accent+'cc,'+b.accent+')"')+'>'+(b.logo?'<img src="'+b.logo+'" alt="">':ic('graph'))+'</span>';
+const brandMarkS=b=>'<span class="logo"'+' style="background:none;box-shadow:none"><img src="'+(b.logo||DEFAULT_LOGO)+'" alt="">'+'</span>';
 const fr=(t,s,ctl)=>'<div class="sr"><span class="t"><b>'+t+'</b>'+(s?'<small>'+s+'</small>':'')+'</span>'+ctl+'</div>';
 const opts=(list,cur)=>list.map(x=>'<option'+(x===cur?' selected':'')+'>'+esc(x)+'</option>').join('');
 function curMap(){return Object.assign({},AUTO,DRAFT.map)}
