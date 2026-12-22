@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "it-atlas",
   "publisher": "ORANDIF",
-  "version": "1.3.2",
+  "version": "1.3.3",
   "name": "IT ATLAS",
   "description": "Read-only application CMDB and IT governance for Azure DevOps. Shows support status, lifecycle risk, governance and dependencies from Application CI work items. Never changes a work item.",
   "public": true,
@@ -62,7 +62,9 @@
       ],
       "properties": {
         "name": "IT ATLAS",
-        "order": 100
+        "order": 100,
+        "icon": "asset://images/nav-icon.png",
+        "iconAsset": "ORANDIF.it-atlas/images/nav-icon.png"
       }
     },
     {
@@ -75,7 +77,9 @@
       "properties": {
         "name": "Overview",
         "order": 1,
-        "uri": "hub/atlas.html"
+        "uri": "hub/atlas.html",
+        "icon": "asset://images/nav-icon.png",
+        "iconAsset": "ORANDIF.it-atlas/images/nav-icon.png"
       }
     },
     {
@@ -88,7 +92,9 @@
       "properties": {
         "name": "IT ATLAS settings",
         "order": 50,
-        "uri": "hub/settings.html"
+        "uri": "hub/settings.html",
+        "icon": "asset://images/nav-icon.png",
+        "iconAsset": "ORANDIF.it-atlas/images/nav-icon.png"
       }
     }
   ]
