@@ -2,20 +2,20 @@
   "manifestVersion": 1,
   "id": "it-atlas",
   "publisher": "ORANDIF",
-  "version": "1.0.24",
+  "version": "1.1.0",
   "name": "IT ATLAS",
-  "description": "A lightweight CMDB for Azure DevOps. Import servers and devices from Lansweeper, map them to applications and tiers, and explore the architecture, dependencies and lifecycle risk in one place.",
+  "description": "Read-only application CMDB and IT governance for Azure DevOps. Shows support status, lifecycle risk, governance and dependencies from Application CI work items. Never changes a work item.",
   "public": true,
   "categories": [
     "Azure Boards"
   ],
   "tags": [
     "CMDB",
-    "Lansweeper",
     "IT governance",
-    "Service mapping",
-    "Architecture",
-    "Asset management"
+    "Application portfolio",
+    "Lifecycle",
+    "Risk",
+    "Dependencies"
   ],
   "targets": [
     {
@@ -49,9 +49,7 @@
     }
   ],
   "scopes": [
-    "vso.identity",
-    "vso.project",
-    "vso.work_write"
+    "vso.work"
   ],
   "contributions": [
     {
@@ -69,12 +67,12 @@
     {
       "id": "it-atlas-hub",
       "type": "ms.vss-web.hub",
-      "description": "IT ATLAS service and asset map",
+      "description": "IT ATLAS application overview",
       "targets": [
         ".it-atlas-hub-group"
       ],
       "properties": {
-        "name": "Workspace",
+        "name": "Overview",
         "order": 1,
         "uri": "hub/atlas.html"
       }
@@ -82,7 +80,7 @@
     {
       "id": "it-atlas-settings-hub",
       "type": "ms.vss-web.hub",
-      "description": "IT ATLAS settings",
+      "description": "IT ATLAS settings (project administrators)",
       "targets": [
         "ms.vss-web.project-admin-hub-group"
       ],
@@ -90,45 +88,6 @@
         "name": "IT ATLAS settings",
         "order": 50,
         "uri": "hub/settings.html"
-      }
-    },
-    {
-      "id": "it-atlas-lansweeper-hub",
-      "type": "ms.vss-web.hub",
-      "description": "IT ATLAS Lansweeper import",
-      "targets": [
-        "ms.vss-web.project-admin-hub-group"
-      ],
-      "properties": {
-        "name": "IT ATLAS Lansweeper import",
-        "order": 51,
-        "uri": "hub/lansweeper.html"
-      }
-    },
-    {
-      "id": "it-atlas-appimport-hub",
-      "type": "ms.vss-web.hub",
-      "description": "IT ATLAS application import",
-      "targets": [
-        "ms.vss-web.project-admin-hub-group"
-      ],
-      "properties": {
-        "name": "IT ATLAS application import",
-        "order": 52,
-        "uri": "hub/appimport.html"
-      }
-    },
-    {
-      "id": "it-atlas-mapping-hub",
-      "type": "ms.vss-web.hub",
-      "description": "IT ATLAS mapping",
-      "targets": [
-        "ms.vss-web.project-admin-hub-group"
-      ],
-      "properties": {
-        "name": "IT ATLAS mapping",
-        "order": 53,
-        "uri": "hub/mapping.html"
       }
     }
   ]

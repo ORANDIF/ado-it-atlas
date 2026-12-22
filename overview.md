@@ -1,22 +1,21 @@
 # IT ATLAS
 
-A lightweight, visual CMDB that lives inside Azure DevOps.
+A read-only application CMDB and IT governance view for Azure DevOps.
 
-## What it does
+IT ATLAS reads your **Application CI** work items and shows, in one place, what needs a decision: which applications are out of support, on extended support or about to lose vendor support, which risk acceptances are missing or expiring, and what depends on what.
 
-- **Service map** – an interactive architecture view of every application: tiers, flows, servers, network zones, and what breaks if a component fails.
-- **Applications** – a sortable, filterable list with criticality, owner, RTO, data classification and lifecycle risk (end of life, end of support, stale, missing DR).
-- **CI inventory** – servers, network devices and hypervisors with lifecycle health.
-- **Lansweeper import** – upload a Lansweeper CSV export (a ready-made SQL query is included) and review new, changed and missing CIs before applying.
-- **Mapping** – drag servers onto application tiers, draw flows, switch between Production and DR, or bulk-map from CSV.
-- **Settings** – configure the product name and logo.
+## What you get
 
-## Data
+- **Overview**: a governance score, support status cards, the applications that need attention first, the blast radius of each application, a risk matrix by business criticality and a forecast of when vendor support ends.
+- **Applications**: a searchable, filterable list. Open one to see every field of its work item, grouped as on the form, plus what it depends on and what uses it.
+- **Settings** (Project settings, for project administrators only): the app name, logo and accent colour, the project and work item type to read, and which work item field feeds which part of the app. Fields are matched by name automatically.
 
-All data is stored in your Azure DevOps collection through the Extension Data Service, so it stays on your server and is shared by everyone who can open the extension. A JSON backup can be downloaded and restored from Settings.
+## Read only
 
-## Getting started
+- Only the `vso.work` scope is requested.
+- IT ATLAS never creates, changes or deletes a work item.
+- People see the same work items they can already see in Azure DevOps.
 
-1. Open **IT ATLAS** in the project navigation.
-2. Clear the sample data from the notice in the left menu.
-3. Import your servers from Lansweeper, create an application, and map its tiers.
+## Dependencies
+
+Use the built-in **Predecessor** link. If Customer Portal needs API Gateway, open Customer Portal, add a Predecessor link to API Gateway. IT ATLAS then shows *Depends on: API Gateway* on Customer Portal and *Used by: Customer Portal* on API Gateway.

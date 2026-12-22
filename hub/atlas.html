@@ -9,19 +9,15 @@
 <link rel="stylesheet" href="atlas.css">
 </head>
 <body>
-<header class="top">
-  <div class="brand" id="brand"></div>
-  
-</header>
-<div class="shell">
-  <nav class="rail" id="rail" aria-label="CMDB hub"></nav>
-  <main id="main"></main>
+<div class="app">
+<aside class="side" id="side"></aside>
+<div class="stage"><main class="scroll" id="scroll" tabindex="-1"><div class="page" id="page"></div></main></div>
 </div>
-<aside class="drawer" id="drawer" hidden aria-label="Details"></aside>
-<div id="dls" hidden></div>
-<div class="dlg-back" id="dlg" hidden data-act="dlg-back"></div>
-<div class="toast" id="toast" hidden role="status"></div>
-
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<div class="toast" id="toast" role="status"></div>
+<script src="common.js"></script>
+<script src="data.js"></script>
 <script src="atlas.js"></script>
+<script src="start.js"></script>
 </body>
 </html>

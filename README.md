@@ -1,9 +1,20 @@
 # IT ATLAS – Azure DevOps extension
 
-Lightweight CMDB hub for Azure DevOps Server / Services.
+Read-only application CMDB and IT governance view for Azure DevOps Server 2022 and Azure DevOps Services.
 
 - Publisher: `ORANDIF` · Extension id: `it-atlas` · Name: `IT ATLAS`
-- Data is stored with the Extension Data Service (collection scope, document `it-atlas/state`).
+- Reads **Application CI** work items (scope `vso.work`). It never writes to a work item.
+- Settings (project, work item type, field mapping, name, logo, accent colour) are saved with the Extension Data Service, so they are shared by everyone in the collection. Only the settings page, which sits in Project settings, can change them, and it is limited to project administrators.
+
+## Layout
+
+| File | Purpose |
+|---|---|
+| `hub/atlas.html`, `atlas.js` | Overview and Applications (hub in the project navigation) |
+| `hub/settings.html`, `settings.js` | Settings (Project settings > Extensions) |
+| `hub/data.js` | Settings storage, work item loading, field matching and all rules (support status, risk, priority) |
+| `hub/common.js` | Icons and small helpers shared by both pages |
+| `hub/atlas.css` | Styles |
 
 ## Build
 
