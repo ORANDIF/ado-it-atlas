@@ -1210,6 +1210,13 @@ function nmDepBlock(a,edit){
     (edit?'<div class="nm-add"><select class="inp" id="nm-dep-sel"><option value="">Choose an application</option>'+opts+'</select><button class="btn primary" data-act="nm-dep-add">Add</button></div>':'')+
     '<h3>Used by</h3>'+(up.map(li).join('')||'<p class="muted">No other application depends on this one.</p>')+(edit&&up.length?'<p class="muted hlp">To change who uses this application, open that application and edit its Depends on list.</p>':'');
 }
+function nmRiskBlock(a){
+  const m=wiCfg().map.app, no=LIVE&&!m.infraRisk;
+  return '<h3>Infra risk</h3>'+(no?'<p class="muted hlp">Map the Infra Risk field of the Application CI type on the Work items tab to save this.</p>':
+    '<label class="nm-fl">Out of support because of infrastructure<select class="inp" id="nm-risk"><option value="no"'+(a.infraRisk?'':' selected')+'>No</option><option value="yes"'+(a.infraRisk?' selected':'')+'>Yes</option></select></label>'+
+    '<label class="nm-fl">Details<textarea class="inp" id="nm-risk-note" rows="3" maxlength="500" placeholder="For example: hosting contract ends in March, no vendor patches after that">'+esc(a.infraRiskNote||'')+'</textarea></label>'+
+    '<div class="gap" style="margin-top:8px"><button class="btn primary" data-act="nm-risk-save">Save infra risk</button></div>');
+}
 function nmTierView(){
   const g=nmGraph(), nodes=g.nodes, byName=new Map(state.cis.map(c=>[c.name,c]));
   let fk=NM.focus&&NM.focus[0]==='a'&&nodes.has(NM.focus)?NM.focus:'';
@@ -1311,13 +1318,22 @@ function nmDrawer(){
       '<h3>Applications using it</h3>'+(used.map(u=>'<div class="nm-ed"><span>'+esc(u.app.name)+'</span><small>'+esc(u.comp.name)+' · '+u.env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(u.app.id)+'" data-comp="'+esc(u.comp.id)+'" data-env="'+u.env+'" data-ci="'+esc(c.name)+'">Remove</button></div>').join('')||'<p class="muted">None.</p>')+
       '<h3>Add to an application</h3><div class="nm-add">'+nmCiSel()+'<select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input type="hidden" id="nm-m-ci" value="'+esc(c.name)+'"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
     else con='<h3>Depends on</h3>'+(L.out.map(l=>nmLi(l,l.e.rel)).join('')||'<p class="muted">Nothing recorded.</p>')+'<h3>Used by</h3>'+(L.inn.map(l=>nmLi(l,l.e.rel==='app'?nmLabel(l.e):l.e.rel)).join('')||'<p class="muted">Nothing depends on this item.</p>'); }
-  if(n.app) con=nmDepBlock(n.app,NM.edit)+(scopeApps()?'':con);
+  if(n.app) con=nmDepBlock(n.app,NM.edit)+(scopeApps()?'':con)+(NM.edit?nmRiskBlock(n.app):'');
   const tabs='<div class="nm-tabs"><button class="'+(NM.tab==='d'?'on':'')+'" data-act="nm-tab" data-v="d">Details</button><button class="'+(NM.tab==='c'?'on':'')+'" data-act="nm-tab" data-v="c">Connections</button></div>';
   const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(LIVE&&wiWriteIssue()?'Read-only: '+wiWriteIssue()+'.':state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
   d.innerHTML='<div class="nm-dh"><div>'+head+'</div><button class="btn nm-x" data-act="nm-close" aria-label="Close">×</button></div>'+tabs+(NM.tab==='d'?'<div class="nm-body">'+det+'</div>':'<div class="nm-body">'+con+foot+'</div>');
   d.hidden=false; d.scrollTop=0; document.body.classList.add('nm-open'); requestAnimationFrame(nmPaint);
 }
 function nmSave(msg){ Store.touch(); nmRefresh(false); nmDrawer(); if(msg) toast(msg); }
+acts['nm-risk-save']=()=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel), a=n&&n.app; if(!a) return;
+  const yes=$('#nm-risk').value==='yes', note=($('#nm-risk-note').value||'').trim().slice(0,500);
+  if(yes===!!a.infraRisk&&note===(a.infraRiskNote||'')) return toast('No changes.');
+  if(!LIVE){ a.infraRisk=yes; a.infraRiskNote=note; return nmSave('Infra risk saved.'); }
+  const m=wiCfg().map.app; if(!m.infraRisk) return toast('Map the Infra Risk field first.');
+  return nmLiveRun(async()=>{
+    const send=async v=>{ const ops=[{op:'add',path:'/fields/'+m.infraRisk,value:v}]; if(m.infraRiskNote) ops.push({op:'add',path:'/fields/'+m.infraRiskNote,value:note}); await api('_apis/wit/workitems/'+a.wi+'?api-version=6.0',{method:'PATCH',headers:wiPatchHdr,body:JSON.stringify(ops)}); };
+    try{ await send(yes); }catch(e){ if(!/HTTP 400/.test(String(e&&e.message))) throw e; await send(yes?'Yes':'No'); }
+    a.infraRisk=yes; a.infraRiskNote=note; },'Saved to work items.'); };
 acts['nm-dep-add']=()=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel), a=n&&n.app, sel=$('#nm-dep-sel'), b=sel&&state.apps.find(x=>x.id===sel.value); if(!a||!b||a===b) return toast('Choose an application.'); if((a.uses||[]).includes(b.id)) return toast('Already listed.');
   if(!LIVE){ a.uses=(a.uses||[]).concat(b.id); return nmSave('Added.'); }
   return nmLiveRun(async()=>{ const id=await wiCreateRel({from:a,to:b,relation:'Depends on'}); LIVE.rels.push({id,kind:'dep',a:a.id,b:b.id}); a.uses.push(b.id); },'Saved to work items.'); };
