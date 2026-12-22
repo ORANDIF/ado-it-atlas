@@ -46,7 +46,7 @@ function listRows(){
 function drawList(){const r=listRows(),tot=APPS.filter(scopeFn()).filter(FILTER?FILTER.fn:()=>true).length;$('#lcount').textContent=r.rows.length+' of '+tot;$('#list').innerHTML=r.html}
 function vApps(){
   const s=Store.get();
-  return pageHead(esc(FILTER?FILTER.title:'Applications'),esc(FILTER?FILTER.sub:'Every application, worst first. Select one to open it.'),'',FILTER?'<button class="crumbs" data-do="go:#overview">'+ic('back')+'Overview</button>':'')+filterBar()+
+  return pageHead(esc(FILTER?FILTER.title:'Applications'),esc(FILTER?FILTER.sub:'Every application, worst first. Select one to open it.'),'<button class="cbtn" data-do="csv:list">Export CSV</button>',FILTER?'<button class="crumbs" data-do="go:#overview">'+ic('back')+'Overview</button>':'')+filterBar()+
   '<section class="bp"><div class="bph"><label class="search">'+ic('search')+'<input id="q" type="search" placeholder="Search name, vendor, owner" value="'+esc(s.q)+'" aria-label="Search"></label><div class="seg" role="group" aria-label="Type">'+[['','All'],['Third-party','Third-party'],['In-house','In-house']].map(([v,l])=>'<button data-do="type:'+v+'" class="'+(s.type===v?'on':'')+'">'+l+'</button>').join('')+'</div><span class="spacer"></span><span id="lcount" style="color:var(--label2);font-size:13px"></span></div><div id="list"></div></section>';
 }
 const kvr=(k,v)=>'<div class="kvr"><span>'+k+'</span><b>'+v+'</b></div>';
@@ -110,6 +110,36 @@ function overviewBody(){
   return h;
 }
 
+const RAGC={r:'var(--red)',a:'var(--orange)',g:'var(--green)',y:'var(--gray)'},RAGN={r:'Red',a:'Amber',g:'Green',y:'Grey'};
+/* ---------- Portfolio view (same structure as the Excel-driven dashboard) ---------- */
+function vPortfolio(){
+  const s=Store.get(),by=s.pvBy||'unit',so=s.pvSort||'risk',sc=s.pvScope||'all';
+  return '<div class="top"><div><h1 class="large" id="lt">Portfolio view</h1><p class="subt" style="margin:2px 0 0">Red / Amber / Green / Grey position of every application, grouped by business unit or owner. Select a group to see its applications.</p></div><span class="spacer"></span><button class="cbtn" data-do="csv:pv">Export CSV</button></div><section class="bp pvp"><div class="pv-top"><div class="seg" role="group" aria-label="Group by"><button data-do="pvby:unit" class="'+(by==='unit'?'on':'')+'">By business unit</button><button data-do="pvby:owner" class="'+(by==='owner'?'on':'')+'">By owner</button></div><label class="fchip"><span>Sort</span><select id="pv-sort" aria-label="Sort groups">'+[['risk','Highest risk first'],['total','Most applications'],['name','A–Z']].map(([k,l])=>'<option value="'+k+'"'+(so===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'+ic('chev','cv')+'</label><label class="fchip"><span>Scope</span><select id="pv-scope" aria-label="Scope">'+[['all','All applications'],['tp','Third-party only'],['crit','Critical only']].map(([k,l])=>'<option value="'+k+'"'+(sc===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'+ic('chev','cv')+'</label><div class="legend"><span><i class="r"></i>Red · Out of support</span><span><i class="a"></i>Amber · Extended / ending ≤12 months</span><span><i class="g"></i>Green · Vendor supported</span><span><i class="y"></i>Grey · Not assessed / in-house</span></div></div><div id="pvbody">'+pvBody()+'</div></section>';
+}
+function pvRows(){const sc=Store.get().pvScope||'all';return APPS.filter(a=>sc==='tp'?a.dev==='Third-party':sc==='crit'?isCrit(a):true)}
+function pvBody(){
+  const s=Store.get(),by=s.pvBy||'unit',so=s.pvSort||'risk',sc=s.pvScope||'all',open=s.pvOpen||[];
+  const key=a=>by==='unit'?a.unit:a.owner,rows=pvRows(),tot={r:0,a:0,g:0,y:0};rows.forEach(a=>tot[rag(a)]++);
+  const kp=[['r1','Red',tot.r],['a1','Amber',tot.a],['g1','Green',tot.g],['y1','Grey',tot.y]].map(([c,l,n])=>'<div class="pk '+c+'"><small>'+l+'</small><strong>'+n+'</strong></div>').join('');
+  const m=new Map();rows.forEach(a=>{const k=key(a)||'Not assigned';if(!m.has(k))m.set(k,[]);m.get(k).push(a)});
+  const groups=[...m.entries()].map(([k,l])=>{const c={r:0,a:0,g:0,y:0};l.forEach(a=>c[rag(a)]++);return {k,l,c,crit:l.filter(isCrit).length,op:l.reduce((x,a)=>x+(+a.opex||0),0),units:new Set(l.map(a=>a.unit)).size,owners:new Set(l.map(a=>a.owner)).size}});
+  groups.sort(so==='name'?(a,b)=>a.k.localeCompare(b.k):so==='total'?(a,b)=>b.l.length-a.l.length:(a,b)=>(b.c.r*100+b.c.a*10)-(a.c.r*100+a.c.a*10)||b.l.length-a.l.length);
+  if(!groups.length)return '<div class="pv-kpis">'+kp+'</div><p class="bnote" style="padding:20px">No applications in this scope.</p>';
+  return '<div class="pv-kpis">'+kp+'</div><div class="ghead"><span>'+(by==='unit'?'Business unit':'Owner')+'</span><span>RAG mix</span><span>Red</span><span>Amber</span><span>Green</span><span>Grey</span><span>Critical</span><span>Annual cost</span><span></span></div>'+groups.map(g=>{const n=g.l.length,o=open.includes(by+'|'+g.k),sub=by==='unit'?n+' apps · '+g.owners+' owner'+(g.owners!==1?'s':''):n+' apps · '+g.units+' unit'+(g.units!==1?'s':'');
+    const list=g.l.slice().sort((a,b)=>'ragy'.indexOf(rag(a))-'ragy'.indexOf(rag(b))||priority(b)-priority(a));
+    return '<div class="grp'+(o?' open':'')+'"><button data-do="pvopen:'+esc(g.k)+'" aria-expanded="'+o+'"><span class="gname"><b>'+esc(g.k)+'</b><span>'+sub+'</span></span><span class="stack" aria-hidden="true">'+['r','a','g','y'].map(c=>g.c[c]?'<span style="width:'+g.c[c]/n*100+'%;background:'+RAGC[c]+'" title="'+RAGN[c]+': '+g.c[c]+'"></span>':'').join('')+'</span>'+['r','a','g','y'].map(c=>'<span class="cnt '+c+(g.c[c]?'':' z')+'" aria-label="'+RAGN[c]+' '+g.c[c]+'">'+g.c[c]+'</span>').join('')+'<span class="gx">'+g.crit+' crit.</span><span class="gx">'+(g.op?money(g.op):'—')+'</span>'+ic('chev','chev')+'</button>'+(o?'<div class="gbody"><div class="tablewrap"><table class="bt"><thead><tr><th>Application</th><th>'+(by==='unit'?'Owner':'Business unit')+'</th><th>Type</th><th>Criticality</th><th>Support status</th><th class="num">Versions behind</th><th class="num">Dependents (critical)</th><th></th></tr></thead><tbody>'+list.map(a=>'<tr class="clk" data-do="app:'+a.slug+'" tabindex="0"><td><span class="rg" style="background:'+RAGC[rag(a)]+'"></span><b>'+esc(a.name)+'</b></td><td>'+esc((by==='unit'?a.owner:a.unit)||'—')+'</td><td>'+esc(a.dev||'—')+'</td><td>'+pillC(a)+'</td><td>'+pillS(a)+'</td><td class="num">'+(a.behind||'—')+'</td><td class="num">'+(depSys(a)?depSys(a)+' ('+depCrit(a)+')':'—')+'</td><td class="num"><span class="dtl">Details</span></td></tr>').join('')+'</tbody></table></div></div>':'')+'</div>'}).join('');
+}
+function drawPv(){const e=$('#pvbody');if(e)e.innerHTML=pvBody()}
+
+/* ---------- CSV export (opens in Excel; cells that could run as formulas are neutralised) ---------- */
+const CSVCOLS=[['Work item ID',a=>a.id],['Application',a=>a.name],['Business unit',a=>a.unit],['Owner',a=>a.owner],['Type',a=>a.dev],['Vendor',a=>a.vendor],['Criticality',a=>a.crit||a.critRaw],['Status',a=>support(a)==='Not applicable'?'In-house':support(a)],['RAG',a=>RAGN[rag(a)]],['Vendor support status',a=>a.vs],['End of support',a=>a.eos],['End of life',a=>a.eol],['Current version',a=>a.cur],['Latest version',a=>a.latest],['Versions behind',a=>a.behind],['Risk acceptance',a=>a.ra],['Risk acceptance expiry',a=>a.raExp],['Infrastructure risk',a=>a.infra?'Yes':'No'],['Next recertification',a=>a.recert],['Annual cost',a=>a.opex],['Depends on',a=>dependsOn(a).map(x=>x.name).join('; ')],['Used by (count)',a=>a.used.length],['Affected if it fails',a=>depSys(a)],['Why',a=>why(a).join('; ')]];
+const csvCell=v=>{let s=v==null?'':String(v);if(/^[=+\-@\t\r]/.test(s)&&isNaN(Number(s)))s="'"+s;return /[",\r\n;]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+function downloadCsv(rows,name){
+  const body=[CSVCOLS.map(c=>csvCell(c[0])).join(',')].concat(rows.map(a=>CSVCOLS.map(c=>csvCell(c[1](a))).join(','))).join('\r\n');
+  const blob=new Blob(['\ufeff'+body],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),l=document.createElement('a');
+  l.href=url;l.download=name+'-'+TODAY.toISOString().slice(0,10)+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+  toast(rows.length+' applications exported.');
+}
 /* ---------- Dependencies map ---------- */
 function rounded(pts,r){let d='M'+pts[0][0]+' '+pts[0][1];for(let i=1;i<pts.length-1;i++){const p=pts[i-1],c=pts[i],n=pts[i+1],l1=Math.hypot(c[0]-p[0],c[1]-p[1]),l2=Math.hypot(n[0]-c[0],n[1]-c[1]),rr=Math.min(r,l1/2,l2/2);if(rr<1){d+='L'+c[0]+' '+c[1];continue}const a=[c[0]+(p[0]-c[0])/l1*rr,c[1]+(p[1]-c[1])/l1*rr],z=[c[0]+(n[0]-c[0])/l2*rr,c[1]+(n[1]-c[1])/l2*rr];d+='L'+a[0]+' '+a[1]+'Q'+c[0]+' '+c[1]+' '+z[0]+' '+z[1]}const l=pts[pts.length-1];return d+'L'+l[0]+' '+l[1]}
 function vMap(a){
@@ -147,7 +177,7 @@ addEventListener('resize',applyZoom);if(window.ResizeObserver)new ResizeObserver
 let BR=Object.assign({},DEF_SETTINGS.brand);
 const brandMark=()=>'<span class="logo"'+(BR.logo?' style="background:none;box-shadow:none"':' style="background:linear-gradient(145deg,'+BR.accent+'cc,'+BR.accent+')"')+'>'+(BR.logo?'<img src="'+BR.logo+'" alt="">':ic('graph'))+'</span>';
 const defaultMapApp=()=>APPS.slice().sort((a,b)=>affected(b).n-affected(a).n||a.name.localeCompare(b.name))[0];
-const NV=[['overview','Overview','house'],['apps','Applications','list'],['map','Dependencies','graph']];
+const NV=[['overview','Overview','house'],['portfolio','Portfolio','chart'],['apps','Applications','list'],['map','Dependencies','graph']];
 function shell(r){
   $('#side').innerHTML='<div class="brand">'+brandMark()+'<b id="bname">'+esc(BR.name)+'</b></div><div class="seg2" role="navigation">'+NV.map(([k,l,i])=>'<a class="nav press'+(r===k?' on':'')+'" href="#'+k+'" data-nav="'+k+'">'+ic(i)+l+'</a>').join('')+'</div><span class="spacer"></span><label class="search tb">'+ic('search')+'<input id="gq" type="search" placeholder="Search applications" aria-label="Search applications"></label><button class="cbtn" data-do="refresh" aria-label="Refresh">'+ic('redo')+'</button>';
   $('#tabs').innerHTML=NV.map(([k,l,i])=>'<a href="#'+k+'" class="'+(r===k?'on':'')+'">'+ic(i)+l+'</a>').join('');
@@ -157,6 +187,7 @@ function route(){
   if(h.startsWith('app-')&&BYID[h.slice(4)]){r='apps';html=vApp(BYID[h.slice(4)])}
   else if(h.startsWith('map-')&&BYID[h.slice(4)]){r='map';html=vMap(BYID[h.slice(4)])}
   else if(h==='map'){r='map';html=vMap(defaultMapApp())}
+  else if(h==='portfolio'){html=vPortfolio()}
   else if(h==='apps'){html=vApps()}
   else{r='overview';html=vOverview()}
   shell(r);
@@ -187,6 +218,9 @@ function act(d,el){
   else if(k==='sup'){openList(v==='Not applicable'?'In-house':v,v==='Out of support'?'No vendor fixes or patches, or infrastructure flagged as a risk.':'Applications with this support status.',a=>support(a)===v)}
   else if(k==='eos'){const b=BUCK.find(x=>x[0]===v);openList(b[1],'Third-party applications by when vendor support ends.',a=>bucket(a)===v)}
   else if(k==='type'){Store.set({type:v});route()}
+  else if(k==='pvby'){Store.set({pvBy:v,pvOpen:[]});route()}
+  else if(k==='pvopen'){const by=Store.get().pvBy||'unit',id=by+'|'+v,o=(Store.get().pvOpen||[]).slice(),i=o.indexOf(id);i<0?o.push(id):o.splice(i,1);Store.set({pvOpen:o});drawPv()}
+  else if(k==='csv'){downloadCsv(v==='pv'?pvRows():listRows().rows,v==='pv'?'portfolio':'applications')}
   else if(k==='map'||k==='mapc'){go('#map-'+v)}
   else if(k==='mdir'){Store.set({mdir:v});route()}
   else if(k==='mdepth'){Store.set({mdepth:+v});route()}
@@ -208,7 +242,9 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('input',e=>{if(e.target.id==='q'){Store.set({q:e.target.value});drawList()}});
 document.addEventListener('change',e=>{
-  if(e.target.id&&e.target.id.startsWith('sc-')){const mm={'sc-st':'st','sc-ty':'ty','sc-un':'un','sc-cr':'cr'}[e.target.id];if(mm){Store.set({sc:Object.assign({},Store.get().sc||{},{[mm]:e.target.value})});route()}}
+  if(e.target.id==='pv-sort'){Store.set({pvSort:e.target.value});drawPv()}
+  else if(e.target.id==='pv-scope'){Store.set({pvScope:e.target.value,pvOpen:[]});drawPv()}
+  else if(e.target.id&&e.target.id.startsWith('sc-')){const mm={'sc-st':'st','sc-ty':'ty','sc-un':'un','sc-cr':'cr'}[e.target.id];if(mm){Store.set({sc:Object.assign({},Store.get().sc||{},{[mm]:e.target.value})});route()}}
 });
 document.addEventListener('mouseover',e=>{const n=e.target.closest&&e.target.closest('.mn'),m=$('.mapin');if(!m)return;m.classList.toggle('hov',!!n);m.querySelectorAll('path.e').forEach(p=>p.classList.toggle('hl',!!n&&(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n)))});
 addEventListener('hashchange',()=>{if(location.hash==='#apps'&&!FILTER)Store.set({q:'',type:''});route()});
