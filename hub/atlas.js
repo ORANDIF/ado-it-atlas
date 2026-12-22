@@ -184,6 +184,7 @@ function shell(r){
 }
 function route(){
   const h=location.hash.slice(1)||'overview';let r=h,html;
+  if(LOADERR){shell(h==='portfolio'||h==='apps'||h==='map'?h:'overview');showMsg(LOADERR.t,LOADERR.b,LOADERR.retry);return}
   if(/^app-\d+$/.test(h)&&BYID[h.slice(4)]){r='apps';html=vApp(BYID[h.slice(4)])}
   else if(/^map-\d+$/.test(h)&&BYID[h.slice(4)]){r='map';html=vMap(BYID[h.slice(4)])}
   else if(h==='map'){r='map';html=vMap(defaultMapApp())}
@@ -249,20 +250,26 @@ document.addEventListener('change',e=>{
 document.addEventListener('mouseover',e=>{const n=e.target.closest&&e.target.closest('.mn'),m=$('.mapin');if(!m)return;m.classList.toggle('hov',!!n);m.querySelectorAll('path.e').forEach(p=>p.classList.toggle('hl',!!n&&(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n)))});
 addEventListener('hashchange',()=>{if(location.hash==='#apps'&&!FILTER)Store.set({q:'',type:''});route()});
 /* ---------- start ---------- */
-let SET=null;
+let SET=null,LOADERR=null;
 function showMsg(title,body,retry){
   $('#page').innerHTML='<section class="bp"><div class="denied">'+ic('warn')+'<b>'+esc(title)+'</b><p>'+esc(body)+'</p>'+(retry?'<button class="cbtn fill" data-do="reload">Try again</button>':'')+'</div></section>';
 }
 async function boot(){
-  SET=await loadSettings();BR=SET.brand;CURRENCY=SET.currency;applyBrand(BR);
+  LOADERR=null;SET=await loadSettings();BR=SET.brand;CURRENCY=SET.currency;applyBrand(BR);
   shell('overview');
   let r;
   try{r=await loadApps(SET)}
   catch(e){
-    const nf=/HTTP (404|400)/.test(e.message);
-    showMsg(nf?'Could not find the Application CI work items':'Could not read the work items',nf?('Check the project and work item type ("'+SET.wit+'") in Project settings > IT ATLAS settings. '+e.message):e.message,1);return;
+    const nf=/HTTP (404|400)/.test(e.message),proj=SET.project||ctx().project.name;
+    let body=e.message;
+    if(nf){
+      let list='';try{const t=await projectTypes(proj);list=t.length?' Work item types in this project: '+t.join(', ')+'.':''}catch(x){}
+      body='The work item type "'+SET.wit+'" was not found in '+proj+'. Choose the right project and type in Project settings > IT ATLAS settings.'+list+' ('+e.message+')';
+    }
+    LOADERR={t:nf?'Could not find the '+SET.wit+' work items':'Could not read the work items',b:body,retry:1};
+    shell('overview');showMsg(LOADERR.t,LOADERR.b,1);return;
   }
-  if(!r.shown){showMsg('No Application CI work items yet','There are no open "'+SET.wit+'" work items in '+r.project+'. Create some, or choose another project or work item type in Project settings > IT ATLAS settings.');shell('overview');return}
+  if(!r.shown){LOADERR={t:'No '+SET.wit+' work items yet',b:'There are no open "'+SET.wit+'" work items in '+r.project+'. Create some, or choose another project or work item type in Project settings > IT ATLAS settings.',retry:1};shell('overview');showMsg(LOADERR.t,LOADERR.b,1);return}
   route();
 }
 /* ---------- type-to-find application picker ---------- */

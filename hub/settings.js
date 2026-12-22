@@ -8,6 +8,8 @@ function curMap(){return Object.assign({},AUTO,DRAFT.map)}
 function view(){
   const D=DRAFT,m=curMap(),req=FDEFS.filter(f=>f.req&&!m[f.id]).length,miss=FDEFS.filter(f=>!m[f.id]).length;
   let h=pageHead('IT ATLAS settings','IT ATLAS reads your work items. It changes nothing in them.','<span class="pill b">Administrators only</span>','<span class="crumbs static">Project settings · Extensions · IT ATLAS</span>');
+  const proj0=D.project||ctx().project.name,missing=TYPES.length&&!TYPES.includes(D.wit);
+  if(missing||TYPES_ERR||(FIELDS_ERR&&!missing))h+='<div class="banner"><span class="tint-r">'+ic('warn')+'</span><div><b>'+(missing?'The work item type "'+esc(D.wit)+'" does not exist in '+esc(proj0):'Could not read the form fields')+'</b><div>'+(missing?'Choose the type your Application CIs use in Work item type below. Types in this project: '+esc(TYPES.join(', '))+'.':esc(TYPES_ERR||FIELDS_ERR))+'</div></div></div>';
   h+='<div class="bgrid">'+panel('Branding','name, logo and colour',
     fr('App name','Shown in the top bar of IT ATLAS. The menu entry in Azure DevOps keeps the name IT ATLAS.','<input class="tf" id="bn" maxlength="30" value="'+esc(D.brand.name)+'" aria-label="App name">')+
     fr('Logo','PNG, JPEG, WebP or SVG, up to 300 KB','<span class="sctl">'+brandMarkS(D.brand)+'<label class="cbtn" style="cursor:pointer">Choose…<input type="file" id="blogo" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden></label>'+(D.brand.logo?'<button class="cbtn" data-do="blogo-rm">Remove</button>':'')+'</span>')+
@@ -16,7 +18,7 @@ function view(){
     '<div class="sfoot"><button class="cbtn" data-do="brand-reset">Reset to default</button></div>','b7')+
   panel('Source','where the applications live',
     fr('Project','','<select class="sel" id="sproj" aria-label="Project">'+opts(PROJECTS,D.project||ctx().project.name)+'</select>')+
-    fr('Work item type','','<select class="sel" id="swit" aria-label="Work item type">'+opts(TYPES.includes(D.wit)?TYPES:TYPES.concat([D.wit]),D.wit)+'</select>')+
+    fr('Work item type','','<select class="sel" id="swit" aria-label="Work item type">'+opts(TYPES.includes(D.wit)?TYPES:TYPES.concat([D.wit]),D.wit).replace('<option selected>'+esc(D.wit)+'</option>',TYPES.includes(D.wit)?'<option selected>'+esc(D.wit)+'</option>':'<option selected value="'+esc(D.wit)+'">'+esc(D.wit)+' (not found)</option>')+'</select>')+
     fr('Permissions','Read only (vso.work). People see the same work items they can already see in Azure DevOps.',''),'b5')+'</div>';
   h+='<div class="bgrid" style="margin-top:14px">'+panel('Fields on your form',req?req+' required field'+(req>1?'s':'')+' need a choice':miss?'every required field is set · '+miss+' optional not mapped':'every field is mapped',
     '<div class="fgrid">'+FDEFS.map(f=>{const c=m[f.id],isAuto=c&&c===AUTO[f.id]&&!(f.id in D.map),st=c?(isAuto?'Matched automatically':'Mapped by you'):(f.req?'Choose a field':'Not mapped');
@@ -29,13 +31,16 @@ function view(){
   return h;
 }
 function draw(keepScroll){const y=scrollY;$('#page').innerHTML=view();if(keepScroll)scrollTo(0,y)}
+let TYPES_ERR='',FIELDS_ERR='';
 async function loadTypes(){
   const proj=DRAFT.project||ctx().project.name;
-  try{TYPES=((await api(encodeURIComponent(proj)+'/_apis/wit/workitemtypes?api-version=6.0')).value||[]).filter(x=>!x.isDisabled).map(x=>x.name).sort((a,b)=>a.localeCompare(b))}catch(e){TYPES=[]}
+  TYPES_ERR='';
+  try{TYPES=await projectTypes(proj)}catch(e){TYPES=[];TYPES_ERR=e.message}
 }
 async function loadFields(){
   const proj=DRAFT.project||ctx().project.name;
-  try{FIELDS_LIST=await listFields(proj,DRAFT.wit);AUTO=autoMap(FIELDS_LIST)}catch(e){FIELDS_LIST=[];AUTO={}}
+  FIELDS_ERR='';
+  try{FIELDS_LIST=await listFields(proj,DRAFT.wit);AUTO=autoMap(FIELDS_LIST)}catch(e){FIELDS_LIST=[];AUTO={};FIELDS_ERR=e.message}
 }
 async function loadLists(){await loadTypes();await loadFields()}
 async function save(){

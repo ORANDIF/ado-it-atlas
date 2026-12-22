@@ -111,6 +111,11 @@ async function listFields(project,wit){
   const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes/'+encodeURIComponent(wit)+'/fields?api-version=6.0');
   return (r.value||[]).map(f=>({name:f.name,referenceName:f.referenceName})).sort((a,b)=>a.name.localeCompare(b.name));
 }
+/* Work item types that exist in a project (enabled ones), for error messages and the settings page. */
+async function projectTypes(project){
+  const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes?api-version=6.0');
+  return (r.value||[]).filter(x=>!x.isDisabled).map(x=>x.name).sort((a,b)=>a.localeCompare(b));
+}
 function leaf(p){const s=String(p||'').split('\\');return s[s.length-1]||''}
 async function loadApps(settings){
   const proj=settings.project||ctx().project.name;
