@@ -1211,11 +1211,12 @@ function showDemo(){
   go('map'); render(); toast('Showing sample data. Your own data is kept aside.');
 }
 function exportJSON(){
-  const blob=new Blob([JSON.stringify(state,null,1)],{type:'application/json'}), a=document.createElement('a');
+  const out=LIVE?Object.assign({},state,{cis:LIVE.keep.cis,apps:LIVE.keep.apps,nextId:LIVE.keep.nextId,importLog:LIVE.keep.importLog,demo:LIVE.keep.demo,stash:LIVE.keep.stash}):state, blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'}), a=document.createElement('a');
   a.href=URL.createObjectURL(blob); a.download='it-atlas-backup-'+new Date().toISOString().slice(0,10)+'.json'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
 }
 let pendingRestore=null;
 function restoreJSON(file){
+  if(LIVE){ toast('Turn off "Use work items" in Settings before restoring a backup.'); return; }
   const fr=new FileReader();
   fr.onerror=()=>toast('Could not read that file.');
   fr.onload=()=>{ let d; try{ d=JSON.parse(String(fr.result)); }catch(e){ toast('That file is not an IT ATLAS backup.'); return; }
@@ -1691,7 +1692,7 @@ function wiValid(w){
 function wiDetect(group,fields){
   const out={}; WI_FIELDS[group].forEach(([k,l,al])=>{ for(const a of al){ const f=fields.find(x=>wiNorm(x.name)===a||wiNorm(String(x.referenceName).split('.').pop())===a); if(f){ out[k]=f.referenceName; break; } } }); return out;
 }
-const wiType=s=>{ const n=wiNorm(s); const hit=CI_TYPES.find(t=>wiNorm(t)===n); if(hit) return hit; if(!n||/server|vm|virtual|physical|machine/.test(n)) return 'Server'; if(/hyper|esx|vmhost|host/.test(n)) return 'Hypervisor'; if(/balanc|^f5|^lb/.test(n)) return 'Load balancer'; if(/firewall|^fw/.test(n)) return 'Firewall'; if(/switch|router|network/.test(n)) return 'Switch'; if(/storage|san|nas|array/.test(n)) return 'Storage'; return 'Other'; };
+const wiType=s=>{ const n=wiNorm(s); const hit=CI_TYPES.find(t=>wiNorm(t)===n); if(hit) return hit; if(!n) return 'Server'; if(/hyper|esx|vsphere|vmhost/.test(n)) return 'Hypervisor'; if(/storage|san|nas|array/.test(n)) return 'Storage'; if(/balanc|^f5|^lb/.test(n)) return 'Load balancer'; if(/firewall|^fw/.test(n)) return 'Firewall'; if(/switch|router|network/.test(n)) return 'Switch'; if(/server|vm|virtual|physical|machine/.test(n)) return 'Server'; if(/host/.test(n)) return 'Hypervisor'; return 'Other'; };
 const wiCrit=s=>{ const v=String(s||'').trim().toLowerCase(), hit=['Critical','High','Medium','Low'].find(x=>x.toLowerCase()===v); return hit||({'1':'Critical','2':'High','3':'Medium','4':'Low'})[v.charAt(0)]||'Medium'; };
 const wiTier=s=>{ const n=wiNorm(s); if(!n) return 'app'; const hit=TIERS.find(k=>k===n||wiNorm(TL[k])===n||wiNorm(TL[k]).startsWith(n)); return hit||({database:'db',data:'db',middleware:'mw',application:'app',frontend:'web',loadbalancer:'edge',client:'client',clients:'client'})[n]||'app'; };
 const wiIso=s=>{ const v=String(s||'').trim().slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:(toIso(String(s||'').trim())||''); };
@@ -1708,7 +1709,7 @@ async function wiLoad(cfg){
     return items.sort((a,b)=>a.id-b.id);
   };
   const [A,C,R]=await Promise.all([run('app'),run('ci'),run('rel')]);
-  const live=w=>!/^(removed|closed|retired)$/i.test(String((w.fields||{})['System.State']||'')), mv=(g,w,k)=>{ const ref=cfg.map[g][k]; return ref?wiVal((w.fields||{})[ref]).trim():''; };
+  const live=w=>!/^(removed|closed|retired|done)$/i.test(String((w.fields||{})['System.State']||'')), mv=(g,w,k)=>{ const ref=cfg.map[g][k]; return ref?wiVal((w.fields||{})[ref]).trim():''; };
   const title=w=>String((w.fields||{})['System.Title']||'').trim().slice(0,200);
   const usedC=new Set(), usedA=new Set(), uniq=(set,n,id)=>{ let x=n||('Item '+id); if(set.has(x.toLowerCase())) x+=' (#'+id+')'; set.add(x.toLowerCase()); return x; };
   const cis=C.filter(live).map(w=>({id:'WI-'+w.id,type:wiType(mv('ci',w,'type')),name:uniq(usedC,title(w),w.id),ip:mv('ci',w,'ip'),serial:mv('ci',w,'serial'),os:mv('ci',w,'os'),model:mv('ci',w,'model'),kind:'',host:'',switch:'',storage:'',lastSeen:wiIso(mv('ci',w,'lastSeen'))||wiIso((w.fields||{})['System.ChangedDate'])||TODAY_S,missing:false,wi:w.id}));
@@ -1741,7 +1742,7 @@ function wiBox(){
   if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs, <b>'+s.links+'</b> links. '+(wiWriteIssue()?'Read-only for now.':'Edits in IT NeuroMap are saved to work items.')+'<button class="btn" data-act="wi-reload">Reload</button></div>'; }
   return '';
 }
-const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm)$/;
+const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm|restore-apply|demo-show|demo-clear)$/;
 const WI_LOCK='Read-only here while IT ATLAS reads from work items. Edit the work item, or use IT NeuroMap, then reload.';
 /* settings tab */
 async function wiProjects(){ const r=await api('_apis/projects?$top=500&api-version=6.0'); WS.projects=(r.value||[]).map(p=>p.name).sort((a,b)=>a.localeCompare(b)); }
@@ -1774,7 +1775,7 @@ function wiTab(tabs){
     return '<h3 style="margin:14px 0 6px;font-size:14px">'+l+' <span class="muted" style="font-weight:400">· '+esc(c.types[g])+'</span></h3>'+(fl?'':'<p class="muted">Loading fields…</p>')+'<table class="alist compact"><tbody><tr><td>Name</td><td class="muted">Always the work item title</td></tr>'+rows+'</tbody></table>';
   }).join('');
   const guide=WI_TYPES.map(([g,l])=>'<h3 style="margin:14px 0 6px;font-size:14px">'+l+'</h3><table class="alist compact"><thead><tr><th>Field to add</th><th>Type</th><th>Notes</th></tr></thead><tbody>'+WI_GUIDE[g].map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="muted">'+esc(r[2])+'</td></tr>').join('')+'</tbody></table>').join('');
-  return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Read applications, CIs and links from Azure DevOps work items instead of the data stored in IT ATLAS. Read-only in this version. Changes save automatically.</p>'+
+  return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Read applications, CIs and links from Azure DevOps work items instead of the data stored in IT ATLAS. Edits in IT NeuroMap and the Lansweeper import are written back to work items. Settings changes save automatically.</p>'+
    '<div class="setcard"><h2>Source</h2>'+
    '<div class="setrow"><label for="wi-on">Use work items</label><div><label><input type="checkbox" id="wi-on" '+(c.enabled?'checked':'')+'> Load applications, CIs and links from work items</label><div class="muted hlp">Applies the next time IT ATLAS is opened or reloaded. Turning it off brings back the data stored in IT ATLAS, which is never changed while this is on.</div></div></div>'+
    (window.VSS?'':'<p class="muted">Open this page inside Azure DevOps to pick a project and work item types.</p>')+
@@ -1786,7 +1787,7 @@ function wiTab(tabs){
    '<div class="setcard" style="margin-top:18px"><h2>Setup guide</h2><p class="muted" style="margin:0 0 6px">One-time setup by a collection administrator, in Collection settings, Process: make a copy of your process (inherit from Agile or Basic), add the three work item types below with these fields, and make sure the CMDB project uses that process. Use the state Closed or Removed to retire an item. Closed, Removed and Retired items are not loaded.</p>'+guide+'</div>';
 }
 Object.assign(acts,{
-  'wi-reload':()=>{ WILOAD=true; render(); wiBoot(); },
+  'wi-reload':()=>{ if(!wiCfg().enabled){ if(LIVE){ const k=LIVE.keep; state.cis=k.cis; state.apps=k.apps; state.demo=k.demo; if(k.stash) state.stash=k.stash; LIVE=null; ui.app=(state.apps[0]||{}).id||''; } render(); toast('Work items are turned off. Showing the stored data.'); return; } WILOAD=true; render(); wiBoot(); },
   'wi-redetect':async()=>{ try{ for(const [g] of WI_TYPES) await wiFieldList(g,true); }catch(e){ WS.err='Could not read fields ('+String((e&&e.message)||e).slice(0,100)+').'; } wiRerender(); },
   'wi-test':async()=>{ const o=$('#wi-out'); if(o) o.textContent='Loading…';
     try{ const r=await wiLoad(wiCfg()), s=r.stats;
@@ -1824,7 +1825,15 @@ async function wiCreateRel(o){
   const r=await api(encodeURIComponent(c.project)+'/_apis/wit/workitems/$'+encodeURIComponent(c.types.rel)+'?api-version=6.0',{method:'POST',headers:wiPatchHdr,body:JSON.stringify(ops)});
   return r.id;
 }
-async function wiClose(id){ await api('_apis/wit/workitems/'+id+'?api-version=6.0',{method:'PATCH',headers:wiPatchHdr,body:JSON.stringify([{op:'add',path:'/fields/System.State',value:'Closed'}])}); }
+const WI_CLOSED={};
+async function wiClosedState(type){
+  if(WI_CLOSED[type]) return WI_CLOSED[type];
+  let pick='Closed';
+  try{ const st=(await api(encodeURIComponent(wiCfg().project)+'/_apis/wit/workitemtypes/'+encodeURIComponent(type)+'/states?api-version=6.0')).value||[], by=n=>st.find(x=>x.name&&x.name.toLowerCase()===n), cat=c=>st.find(x=>String(x.category||'').toLowerCase()===c);
+    const hit=by('closed')||by('removed')||by('retired')||by('done')||cat('removed')||cat('completed'); if(hit&&hit.name) pick=hit.name; }catch(e){}
+  return WI_CLOSED[type]=pick;
+}
+async function wiClose(id){ const state_=await wiClosedState(wiCfg().types.rel); await api('_apis/wit/workitems/'+id+'?api-version=6.0',{method:'PATCH',headers:wiPatchHdr,body:JSON.stringify([{op:'add',path:'/fields/System.State',value:state_}])}); }
 const wiErr=e=>{ const m=String((e&&e.message)||e); return /HTTP 40[13]/.test(m)?m+'. You may need to allow IT ATLAS to change work items (re-consent) or you lack permission on this project.':m; };
 const nmOrig={save:acts['nm-save'],unmap:acts['nm-unmap'],map:acts['nm-map']};
 function nmLiveRun(fn,okMsg){
@@ -1837,9 +1846,9 @@ acts['nm-save']=()=>{
   const ch=['host','switch','storage'].filter(f=>(c[f]||'')!==want[f]); if(!ch.length){ toast('No changes.'); return; }
   return nmLiveRun(async()=>{
     for(const f of ch){
-      for(const r of LIVE.rels.filter(r=>r.kind==='ci'&&r.a===c.id&&r.fld===f)){ await wiClose(r.id); LIVE.rels.splice(LIVE.rels.indexOf(r),1); }
-      c[f]='';
-      if(want[f]){ const t=state.cis.find(x=>x.name===want[f]); if(!t) throw new Error('No CI named '+want[f]); const id=await wiCreateRel({from:c,to:t,relation:WI_REL[f]}); LIVE.rels.push({id,kind:'ci',a:c.id,b:t.id,fld:f}); c[f]=t.name; }
+      const olds=LIVE.rels.filter(r=>r.kind==='ci'&&r.a===c.id&&r.fld===f);
+      if(want[f]){ const t=state.cis.find(x=>x.name===want[f]); if(!t) throw new Error('No CI named '+want[f]); const id=await wiCreateRel({from:c,to:t,relation:WI_REL[f]}); LIVE.rels.push({id,kind:'ci',a:c.id,b:t.id,fld:f}); c[f]=t.name; } else c[f]='';
+      for(const r of olds){ await wiClose(r.id); LIVE.rels.splice(LIVE.rels.indexOf(r),1); }
     }
     if(c.type==='Server') c.kind=c.host?'VM':'Physical';
   },'Saved to work items.');
@@ -1901,13 +1910,13 @@ acts['imp-apply']=()=>{
       const lt=[];
       done.forEach(([ci,w])=>['host','switch','storage'].forEach(f=>{ if(!w[f]) return; const t=state.cis.find(k=>k.name===w[f]); if(!t){ unres++; return; }
         const old=LIVE.rels.filter(q=>q.kind==='ci'&&q.a===ci.id&&q.fld===f); if(old.some(q=>q.b===t.id)) return;
-        lt.push(async()=>{ for(const q of old){ await wiClose(q.id); LIVE.rels.splice(LIVE.rels.indexOf(q),1); } const id=await wiCreateRel({from:ci,to:t,relation:WI_REL[f]}); LIVE.rels.push({id,kind:'ci',a:ci.id,b:t.id,fld:f}); ci[f]=t.name; if(f==='host'&&ci.type==='Server') ci.kind='VM'; nl++; }); }));
+        lt.push(async()=>{ const id=await wiCreateRel({from:ci,to:t,relation:WI_REL[f]}); LIVE.rels.push({id,kind:'ci',a:ci.id,b:t.id,fld:f}); ci[f]=t.name; if(f==='host'&&ci.type==='Server') ci.kind='VM'; nl++; for(const q of old){ await wiClose(q.id); LIVE.rels.splice(LIVE.rels.indexOf(q),1); } }); }));
       errs=errs.concat(await wiPool(lt,4,prog));
     } else skipped=1;
     const t=new Date(); state.importLog.unshift({when:fd(TODAY_S)+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),text:nn+' new, '+nc+' updated, '+nl+' links, '+errs.length+' failed (work items)'});
     ui.imp.res=analyze(ui.imp.csv); WRITING=false; render();
     toast('Work items: '+nn+' created, '+nc+' updated, '+nl+' links.'+(skipped?' Links skipped: '+lissue+'.':'')+(unres?' '+unres+' link target(s) not found.':'')+(errs.length?' '+errs.length+' failed: '+errs[0]:''));
-  });
+  }).catch(e=>{ toast('Import failed: '+wiErr(e)); }).finally(()=>{ WRITING=false; });
 };
 /* convert the data stored in IT ATLAS into work items (settings page) */
 function wiDesired(){
