@@ -12,7 +12,6 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 
 const TL={client:'Clients',edge:'Edge',web:'Web tier',api:'API tier',app:'Application tier',mw:'Middleware',db:'Database'};
 const TIERS=Object.keys(TL);
-const TEAM={client:'—',edge:'Network Security',web:'Web Platform',api:'API Engineering',app:'Core Applications',mw:'Integration',db:'Database Admins'};
 const DEFLANE={edge:'DMZ',web:'DMZ',api:'App',app:'App',mw:'App',db:'DB'};
 const LANES=['External','DMZ','App','DB','Infra'];
 const LL={External:'External',DMZ:'DMZ',App:'App zone',DB:'DB zone',Infra:'Infrastructure'};
@@ -175,7 +174,7 @@ const Store={COLL:'it-atlas',DOC:'state',svc:null,timer:null,last:'',blocked:fal
 window.addEventListener('beforeunload',()=>Store.flush());
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) Store.flush(); });
 
-const ui={appGroup:false,scope:'portfolio',app:'web',env:'prod',overlay:'health',detail:'comp',infra:false,exp:new Set(),sel:null,hover:null,pos:{},view:{x:0,y:0,k:1},hintOff:false,sqlOpen:false,pendingPan:null,inv:{q:'',type:'',h:'',unm:false},imp:{csv:'',res:null},aimp:{csv:'',res:null},bulk:null,stype:{},appq:'',edit:false,pal:{q:'',k:'all'},armed:null,invF:new Set(),invSort:{k:'name',d:1},appF:new Set(),appSort:{k:'name',d:1},appGroup:false,shut:new Set()};
+const ui={appGroup:false,app:'web',env:'prod',sel:null,sqlOpen:false,inv:{q:'',type:'',h:'',unm:false},imp:{csv:'',res:null},aimp:{csv:'',res:null},bulk:null,stype:{},appq:'',pal:{q:'',k:'all'},armed:null,invF:new Set(),invSort:{k:'name',d:1},appF:new Set(),appSort:{k:'name',d:1},appGroup:false,shut:new Set()};
 const ci=name=>state.cis.find(c=>c.name===name);
 const curApp=()=>state.apps.find(a=>a.id===ui.app)||state.apps[0];
 const attDays=a=>a.attested?daysAgo(a.attested):null;
@@ -307,7 +306,7 @@ function render(){
   if(PAGE==='import'&&wiCfg().enabled&&!LIVE){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">The work items could not be read, so the import is unavailable.</p>'+(WIERR?'<p class="muted">'+esc(WIERR)+'</p>':'')+'<div class="gap"><button class="btn" data-act="wi-reload">Try again</button></div>'; return; }
   if((PAGE==='appimport'||PAGE==='mapping')&&wiCfg().enabled){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>'+RLAB[PAGE][1]+'</h1></div><p class="lead">Not used while IT ATLAS reads applications, CIs and links from work items. Change them as work items, or use IT NeuroMap, then reload.</p>'; return; }
   if(LIVE&&(r==='mapping'||r==='appimport')){ m.className='ado'; m.innerHTML=crumbHTML(r)+'<div class="ptitle"><h1>'+RLAB[r][1]+'</h1></div><p class="lead">'+WI_LOCK+'</p>'; return; }
-  const noApps=!state.apps.length&&(r==='neuro'||r==='dash'||r==='mapping');
+  const noApps=!state.apps.length&&(r==='dash'||r==='mapping'||(r==='neuro'&&(scopeApps()||!state.cis.length)));
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
   m.innerHTML=(r==='applications'||r==='dash'||PAGE?'':crumbHTML(r))+({applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro,dash:viewDash})[r]();
   if(r==='neuro') afterNeuro();
@@ -376,10 +375,10 @@ function viewDash(){
   const oos=apps.filter(a=>hOf(a)==='eol'), soon=apps.filter(a=>hOf(a)==='soon'||hOf(a)==='seen'), risk=apps.filter(a=>a.infraRisk);
   const hiCrit=a=>a.crit==='Critical'||a.crit==='High', stale=apps.filter(a=>{ const d=attDays(a); return d===null||d>365; }), noOwner=apps.filter(a=>!String(a.owner||'').trim());
   const both=!scopeApps(), eolCi=both?state.cis.filter(c=>health(c)==='eol').length:0, unm=both?state.cis.filter(c=>!mappedTo(c.name).length).length:0;
-  const k=(n,l,tone,href,sub)=>'<a class="dk '+tone+'" href="'+href+'"><b>'+n+'</b><span>'+l+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</a>';
-  const tiles=[k(apps.length,'Applications','','#applications'),k(oos.length,'Out of support',oos.length?'crit':'ok','#applications',oos.filter(hiCrit).length+' critical or high'),k(soon.length,'Support ending or not seen',soon.length?'warn':'ok','#applications'),
-    k(risk.length,'Infra risk flagged',risk.length?'crit':'ok','#applications'),k(stale.length,'Attestation overdue',stale.length?'warn':'ok','#applications','Over 12 months or never'),k(noOwner.length,'No owner',noOwner.length?'warn':'ok','#applications')];
-  if(both) tiles.push(k(eolCi,'CIs end of life',eolCi?'crit':'ok','#inventory'),k(unm,'CIs not mapped',unm?'warn':'ok','#inventory'));
+  const k=(n,l,tone,href,sub,f)=>'<a class="dk '+tone+'" href="'+href+'"'+(f?' data-act="'+(href==='#inventory'?'dash-inv':'dash-app')+'" data-f="'+f+'"':'')+'><b>'+n+'</b><span>'+l+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</a>';
+  const tiles=[k(apps.length,'Applications','','#applications'),k(oos.length,'Out of support',oos.length?'crit':'ok','#applications',oos.filter(hiCrit).length+' critical or high','oos'),k(soon.length,'Support ending or not seen',soon.length?'warn':'ok','#applications','','ending'),
+    k(risk.length,'Infra risk flagged',risk.length?'crit':'ok','#applications','','risk'),k(stale.length,'Attestation overdue',stale.length?'warn':'ok','#applications','Over 12 months or never','stale'),k(noOwner.length,'No owner',noOwner.length?'warn':'ok','#applications','','noown')];
+  if(both) tiles.push(k(eolCi,'CIs end of life',eolCi?'crit':'ok','#inventory','','eol'),k(unm,'CIs not mapped',unm?'warn':'ok','#inventory','','unm'));
   const reasons=a=>{ const r=[]; if(a.infraRisk) r.push('Infra risk'+(a.infraRiskNote?': '+esc(a.infraRiskNote):'')); else if(hOf(a)==='eol') r.push('Runs on end of life infrastructure'); else if(hOf(a)==='soon'||hOf(a)==='seen') r.push('Infrastructure support ending or not seen'); const d=attDays(a); if(d===null||d>365) r.push('Not attested in 12 months'); if(!String(a.owner||'').trim()) r.push('No owner'); return r; };
   const rank={Critical:0,High:1,Medium:2,Low:3}, need=apps.map(a=>({a,r:reasons(a)})).filter(x=>x.r.length).sort((x,y)=>(hOf(y.a)==='eol')-(hOf(x.a)==='eol')||(rank[x.a.crit]??4)-(rank[y.a.crit]??4)||x.a.name.localeCompare(y.a.name)).slice(0,15);
   const top=apps.filter(a=>usedN.get(a.id)).sort((x,y)=>usedN.get(y.id)-usedN.get(x.id)||x.name.localeCompare(y.name)).slice(0,5);
@@ -403,7 +402,7 @@ function appMatch(a,q,ty){
 }
 const cmp=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b));
 const hrs=t=>parseFloat(t)||0;
-const APPF=[['risk','Infra risk',a=>!!a.infraRisk],['crit','Critical',a=>a.crit==='Critical'],['high','High',a=>a.crit==='High'],['eol','Has EOL',a=>appStats(a).eol>0],['eos','EOS ≤ 90d',a=>appStats(a).soon>0],['seen','Not seen',a=>appStats(a).seen>0],['nodr','Missing DR',a=>{const s=appStats(a);return s.dr<s.total;}]];
+const APPF=[['oos','Out of support',a=>nmAppHealth(a)==='eol'],['ending','Support ending',a=>{ const h=nmAppHealth(a); return h==='soon'||h==='seen'; }],['stale','Attestation overdue',a=>{ const d=attDays(a); return d===null||d>365; }],['noown','No owner',a=>!String(a.owner||'').trim()],['risk','Infra risk',a=>!!a.infraRisk],['crit','Critical',a=>a.crit==='Critical'],['high','High',a=>a.crit==='High'],['eol','Has EOL',a=>appStats(a).eol>0],['eos','EOS ≤ 90d',a=>appStats(a).soon>0],['seen','Not seen',a=>appStats(a).seen>0],['nodr','Missing DR',a=>{const s=appStats(a);return s.dr<s.total;}]];
 const APPK={risk:a=>a.infraRisk?0:1,sup:a=>nmAppHealth(a)==='eol'?0:1,name:a=>a.name,service:a=>a.service,crit:a=>CRO[a.crit]??9,owner:a=>a.owner,rto:a=>hrs(a.rto),data:a=>a.dataClass,cis:a=>appStats(a).n,eol:a=>appStats(a).eol,eos:a=>appStats(a).soon,seen:a=>appStats(a).seen,dr:a=>{const s=appStats(a);return s.total?s.dr/s.total:1;},health:a=>{const s=appStats(a);return s.eol+s.seen+s.soon;}};
 const CRO={Critical:0,High:1,Medium:2,Low:3};
 function appCols(){ return [['Application','name'],...(ui.appGroup?[]:[['Business service','service']]),['Criticality','crit'],['Owner','owner'],['RTO','rto'],['Data class','data'],...appFields().map(f=>[f.label,'cf:'+f.key]),['Infra risk','risk'],...(scopeApps()?[['Support','sup']]:[['CIs','cis','r'],['EOL','eol','r'],['EOS ≤ 90d','eos','r'],['Not seen','seen','r'],['With DR','dr'],['CI health','health']])]; }
@@ -412,7 +411,7 @@ function appHead(){ return '<tr>'+appCols().map(([l,k,r])=>'<th class="srt'+(r?'
 function appChips(){
   const on=ui.appF; 
   return '<span class="fl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters</span>'+
-  APPF.filter(x=>!scopeApps()||['risk','crit','high'].includes(x[0])).map(([id,l,f])=>'<button class="fchip'+(on.has(id)?' on':'')+'" data-act="app-chip" data-v="'+id+'" aria-pressed="'+on.has(id)+'">'+l+'<i>'+state.apps.filter(f).length+'</i></button>').join('')+
+  APPF.filter(x=>!scopeApps()||['risk','oos','stale','noown','crit','high'].includes(x[0])).map(([id,l,f])=>'<button class="fchip'+(on.has(id)?' on':'')+'" data-act="app-chip" data-v="'+id+'" aria-pressed="'+on.has(id)+'">'+l+'<i>'+state.apps.filter(f).length+'</i></button>').join('')+
   (on.size?'<button class="clr" data-act="app-clear">Clear filters</button>':'');
 }
 function viewApplications(){
@@ -465,7 +464,7 @@ function drawerCI(name){
   if(!c){ openDrawer(`<div class="dr-top"><div><h2>${esc(name)}</h2>${pill('mute','Not in CMDB')}</div><button class="btn sm" data-act="close">Close</button></div><p class="muted">This name is referenced by a mapping but no CI with this name exists. Import it from Lansweeper first.</p>`); return; }
   const h=health(c), maps=mappedTo(name);
   const link=n=>n?(ci(n)?`<button class="linkbtn mono" data-act="ci" data-v="${esc(n)}">${esc(n)}</button>`:`<span class="mono">${esc(n)}</span>`):'<span class="muted">—</span>';
-  const mapHtml=maps.length?`<div class="list">${maps.map(m=>`<div class="row"><span><b>${esc(m.app.name)}</b><br><span class="muted">${esc(m.comp.name)} · ${m.env==='dr'?'DR':'Production'}</span></span><button class="btn sm" data-act="open-arch" data-app="${m.app.id}" data-env="${m.env}">View</button></div>`).join('')}</div>`:`<div class="banner hint" style="margin:10px 0"><span>Not mapped to any application.</span><button class="btn sm" data-act="go-mapping">Map this CI</button></div>`;
+  const mapHtml=maps.length?`<div class="list">${maps.map(m=>`<div class="row"><span><b>${esc(m.app.name)}</b><br><span class="muted">${esc(m.comp.name)} · ${m.env==='dr'?'DR':'Production'}</span></span><button class="btn sm" data-act="open-app" data-app="${esc(m.app.id)}">View</button></div>`).join('')}</div>`:`<div class="banner hint" style="margin:10px 0"><span>Not mapped to any application. Map it in Project settings, IT ATLAS mapping.</span></div>`;
   openDrawer(`<div class="dr-top"><div><h2 class="mono">${esc(c.name)}</h2><div class="gap">${pill('info',c.type+(c.kind?' · '+c.kind:''))}${pill(HPILL[h],HLABEL[h])}</div></div><button class="btn sm" data-act="close">Close</button></div>
   <dl class="kv"><dt>CMDB ID</dt><dd class="mono">${esc(c.id)}</dd><dt>IP address</dt><dd class="mono">${esc(c.ip)}</dd><dt>Network zone</dt><dd>${zoneOf(c.ip)} <span class="muted">(from subnet lookup)</span></dd>
   <dt>Serial (match key)</dt><dd class="mono">${esc(c.serial)}</dd><dt>OS / firmware</dt><dd>${esc(c.os||'—')}<br><span class="muted">${esc(c.os?lifeText(c.os):'')}</span></dd><dt>Model</dt><dd>${esc(c.model||'—')}</dd>
@@ -801,7 +800,7 @@ function applyBulk(){
 /* ---------- applications: create, edit, delete ---------- */
 const CRITS=['Critical','High','Medium','Low'], DCLS=['Public','Internal','Confidential','Restricted'], BTIERS=['Tier 1','Tier 2','Tier 3','Tier 4'];
 function emptyHTML(r){
-  const hasCI=state.cis.length>0;
+  const hasCI=state.cis.length>0||scopeApps();
   return '<div class="emptyst"><h2>'+(hasCI?'Create your first application':'Start by importing your servers')+'</h2>'+
    '<p>'+(hasCI?'An application groups the tiers (web, API, database, …) and servers that deliver one business service.':'Import a Lansweeper export (Project settings, IT ATLAS Lansweeper import) to fill the CI inventory, then create an application and map its tiers to those servers (Project settings, IT ATLAS mapping).')+'</p>'+
    '<div class="gap"><button class="btn primary" data-act="app-new">New application</button></div></div>';
@@ -844,7 +843,7 @@ function deleteApp(id){
   state.apps=state.apps.filter(x=>x.id!==id); if(ui.app===id) ui.app=(state.apps[0]||{}).id||''; ui.sel=null;
   closeDlg(); if(route()!=='applications'&&route()!=='settings') go('applications'); else render(); toast(a.name+' deleted.');
 }
-function resetUi(){ ui.app=(state.apps[0]||{}).id||''; ui.sel=null; ui.exp=new Set(); ui.pos={}; ui.bulk=null; ui.armed=null; }
+function resetUi(){ ui.app=(state.apps[0]||{}).id||''; ui.sel=null; ui.bulk=null; ui.armed=null; }
 function clearDemo(){
   if(state.stash){
     const k=state.stash; state={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog,settings:state.settings,demo:false}; resetUi();
@@ -883,7 +882,7 @@ function restoreJSON(file){
 }
 function applyRestore(){
   const p=pendingRestore; pendingRestore=null; closeDlg(); if(!p) return;
-  const d=p.d; normalise(d); state=d; ui.app=(state.apps[0]||{}).id||''; ui.sel=null; ui.exp=new Set(); ui.pos={};
+  const d=p.d; normalise(d); state=d; ui.app=(state.apps[0]||{}).id||''; ui.sel=null;
   render(); toast('Backup restored: '+d.cis.length+' CIs, '+d.apps.length+' applications.');
 }
 const ID_RE=/^[A-Za-z0-9_.-]{1,64}$/, DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
@@ -1080,6 +1079,8 @@ const acts={
   'app-chip':t=>{ const v=t.dataset.v; if(ui.appF.has(v)) ui.appF.delete(v); else ui.appF.add(v); refreshApps(); },
   'app-clear':()=>{ ui.appF.clear(); refreshApps(); },
   'app-sort':t=>{ const k=t.dataset.v, o=ui.appSort; if(o.k===k) o.d=-o.d; else{ o.k=k; o.d=1; } refreshApps(); },
+  'dash-app':(t,e)=>{ e.preventDefault(); ui.appF=new Set([t.dataset.f]); go('applications'); },
+  'dash-inv':(t,e)=>{ e.preventDefault(); ui.invF=new Set([t.dataset.f]); go('inventory'); },
   'open-app':t=>{ NM.layout='tier'; NM.focus='a:'+t.dataset.app; NM.sel='a:'+t.dataset.app; NM.tab='d'; NM.edit=false; NM.more={}; go('neuro'); },
   'tgl-svc':t=>{ const v=t.dataset.v; if(ui.shut.has(v)) ui.shut.delete(v); else ui.shut.add(v); renderAppList(); },
   'open-inv':t=>{ ui.inv.q=t.dataset.v; go('inventory'); },
@@ -1226,8 +1227,8 @@ function nmTierView(){
   const app=fk?nodes.get(fk).app:null, cols=[], labels=[], edges=[], envs=NM.env==='all'?['prod','dr']:[NM.env];
   if(app){
     app.comps.slice().sort((x,y)=>TIERS.indexOf(x.tier)-TIERS.indexOf(y.tier)).forEach(cp=>{
-      const comp={k:'k:'+cp.id,comp:cp,app,name:cp.name,col:cols.length,kids:[]}, seen=new Set();
-      envs.forEach(env=>(cp.items[env]||[]).forEach(n=>{ const c=byName.get(n); if(!c||seen.has(c.id)) return; seen.add(c.id); comp.kids.push(Object.assign({},nodes.get('c:'+c.id),{env,col:cols.length})); }));
+      const comp={k:'k:'+cp.id,comp:cp,app,name:cp.name,col:cols.length,kids:[]}, seen=new Map();
+      envs.forEach(env=>(cp.items[env]||[]).forEach(n=>{ const c=byName.get(n); if(!c) return; const prev=seen.get(c.id); if(prev){ if(prev.env!==env) prev.env='both'; return; } const kid=Object.assign({},nodes.get('c:'+c.id),{env,col:cols.length}); seen.set(c.id,kid); comp.kids.push(kid); }));
       nodes.set(comp.k,comp); cols.push([comp,...comp.kids]); labels.push(TL[cp.tier]||cp.tier);
     });
     const ids=new Set(cols.map(c=>c[0].comp.id)), flows=(app.flows||[]).filter(f=>ids.has(f.from)&&ids.has(f.to)), mk=(a,b,label)=>edges.push({a,b,rel:'flow',label:label||'',envs:new Set(),tiers:new Set()});
@@ -1244,7 +1245,7 @@ function nmNode(n,i,v){
   const h=n.app?nmAppHealth(n.app):health(n.ci), tone=nmTone(h);
   let cls='nm-n'+(n.app?' app':'')+(NM.sel===n.k?' sel':'')+(NM.focus===n.k?' foc':'')+(v.tier&&!v.deps?' kid':'');
   if(v.imp) cls+=v.imp.has(n.k)?' imp':' dim';
-  const sub=n.app?esc(n.app.service||''):esc(n.ci.type)+(n.ci.os?' · '+esc(n.ci.os):'')+(v.tier&&n.env==='dr'?' · DR':'');
+  const sub=n.app?esc(n.app.service||''):esc(n.ci.type)+(n.ci.os?' · '+esc(n.ci.os):'')+(v.tier&&n.env==='dr'?' · DR':v.tier&&n.env==='both'?' · Prod + DR':'');
   const dot=NM.lens==='support'?'<span class="nm-dot '+tone+'" title="'+esc(HLABEL[h])+'"></span>':'<span class="nm-dot imp"></span>';
   return '<button class="'+cls+'" data-act="nm-sel" data-k="'+esc(n.k)+'" style="--i:'+i+'">'+dot+'<span class="nm-t"><b>'+esc(n.name)+'</b><small>'+sub+'</small></span>'+(n.app?critPill(n.app.crit):'')+'</button>';
 }
@@ -1300,6 +1301,12 @@ function nmLinks(k){ const v=NM.v, out=[], inn=[]; v.all.forEach(e=>{ if(e.a===k
 const nmLi=(l,rel)=>'<button class="nm-li" data-act="nm-sel" data-k="'+esc(l.n.k)+'"><span>'+esc(l.n.name)+'</span><small>'+esc(rel)+'</small></button>';
 function nmOptions(types,cur){ return '<option value="">None</option>'+state.cis.filter(c=>types.includes(c.type)).map(c=>'<option value="'+esc(c.name)+'"'+(c.name===cur?' selected':'')+'>'+esc(c.name)+'</option>').join(''); }
 function nmDrawer(){
+  const tk=NM.selTier; NM.selTier='';
+  const tn=tk&&NM.v&&NM.v.nodes.get(tk);
+  if(tn&&tn.comp){ const cp=tn.comp, d=$('#drawer');
+    d.innerHTML='<div class="nm-dh"><div><div class="nm-dk">Tier</div><h2>'+esc(cp.name)+'</h2></div><button class="btn nm-x" data-act="nm-close" aria-label="Close">×</button></div><div class="nm-body">'+nmKv('Application',esc(tn.app.name))+nmKv('Tier',esc(TL[cp.tier]||cp.tier))+nmKv('Technology',esc(cp.tech||'—'))+nmKv('Servers and devices',String(tn.kids.length))+
+      '<h3>Servers and devices</h3>'+(tn.kids.map(x=>nmLi({n:{k:x.k,name:x.name}},x.env==='both'?'PROD + DR':String(x.env||'').toUpperCase())).join('')||'<p class="muted">Nothing mapped.</p>')+'</div>';
+    d.hidden=false; d.scrollTop=0; document.body.classList.add('nm-open'); requestAnimationFrame(nmPaint); return; }
   const k=NM.sel, n=k&&NM.v&&NM.v.nodes.get(k); if(!n){ closeDrawer(); return; }
   const d=$('#drawer'), can=nmCanEdit(), L=nmLinks(k);
   let head, det, con='';
@@ -1344,7 +1351,7 @@ acts['nm-dep-rm']=t=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel), 
   return nmLiveRun(async()=>{ for(const r of LIVE.rels.filter(r=>r.kind==='dep'&&r.a===a.id&&r.b===b)){ await wiClose(r.id); LIVE.rels.splice(LIVE.rels.indexOf(r),1); } a.uses=a.uses.filter(x=>x!==b); },'Removed. The relationship work item was closed.'); };
 Object.assign(acts,{
   'nm-sel':t=>{ NM.sel=t.dataset.k; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
-  'nm-comp':()=>{ NM.sel=NM.focus; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
+  'nm-comp':t=>{ NM.sel=NM.focus; NM.selTier=t.dataset.k; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
   'nm-close':()=>{ closeDrawer(); NM.edit=false; },
   'nm-tab':t=>{ NM.tab=t.dataset.v; nmDrawer(); },
   'nm-edit':()=>{ if(!nmCanEdit()) return; NM.edit=!NM.edit; nmDrawer(); },
@@ -1457,7 +1464,7 @@ function wiBox(){
   if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, '+(scopeApps()?'':'<b>'+s.cis+'</b> CIs, ')+'<b>'+s.links+'</b> links. '+(wiWriteIssue()?'Read-only for now.':'Edits in IT NeuroMap are saved to work items.')+'<button class="btn" data-act="wi-reload">Reload</button></div>'; }
   return '';
 }
-const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm|restore-apply|demo-show|demo-clear)$/;
+const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|inv-unm|restore-apply|demo-show|demo-clear)$/;
 const WI_LOCK='Read-only here while IT ATLAS reads from work items. Edit the work item, or use IT NeuroMap, then reload.';
 /* settings tab */
 async function wiProjects(){ const r=await api('_apis/projects?$top=500&api-version=6.0'); WS.projects=(r.value||[]).map(p=>p.name).sort((a,b)=>a.localeCompare(b)); }
