@@ -265,8 +265,8 @@ function setLogo(file){
 /* ---------- routing and shell ---------- */
 /* Settings and Lansweeper import live in Project settings (their own hub pages, data-page on <html>); the main hub shows everything else */
 const PAGE=document.documentElement.dataset.page||'';
-const ROUTES=PAGE?[PAGE]:['map','neuro','applications','inventory'];
-const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'map'; };
+const ROUTES=PAGE?[PAGE]:['neuro','applications','inventory'];
+const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'neuro'; };
 const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
 const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:x.toLowerCase().slice(0,120)}; } if(x&&typeof x==='object'&&(x.t==='u'||x.t==='t')&&typeof x.n==='string'&&x.n&&typeof x.k==='string'&&x.k) return {t:x.t,n:x.n.slice(0,120),k:x.k.slice(0,120)}; return null; };
 const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.map(normAcc).filter(Boolean):[]; };
@@ -289,7 +289,7 @@ function rail(){
   const r=route(); setTimeout(applyBrand,0);
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
-    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
+    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
     wiBox()+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
@@ -298,24 +298,23 @@ const crumbHTML=r=>'<div class="crumb2"><span>'+RLAB[r][0]+'</span><i>/</i><span
 function render(){
   applyBrand(); rail(); closeDrawer(); buildDatalists();
   const r=route(), m=$('#main');
-  m.className=r==='map'?'mapmode':'ado'; if(r==='neuro') NM.anim=true; if(r!=='neuro') NM.fs=false; document.body.classList.toggle('nmfs',r==='neuro'&&NM.fs);
+  m.className='ado'; if(r==='neuro') NM.anim=true; if(r!=='neuro') NM.fs=false; document.body.classList.toggle('nmfs',r==='neuro'&&NM.fs);
   if(PAGE&&accessState===null){ m.innerHTML='<p class="lead" style="margin-top:20px">Checking access…</p>'; checkAccess().then(()=>render()); return; }
   if(PAGE&&!accessState){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you (or your team) under IT ATLAS settings, Access.</p>'+(accessErr?'<p class="muted">Team membership could not be checked, so access was denied.</p>':''); return; }
   if((!PAGE||PAGE==='import')&&WILOAD){ m.className='ado'; m.innerHTML='<p class="lead" style="margin-top:20px">Loading work items…</p>'; return; }
   if(PAGE==='import'&&wiCfg().enabled&&!LIVE){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">The work items could not be read, so the import is unavailable.</p>'+(WIERR?'<p class="muted">'+esc(WIERR)+'</p>':'')+'<div class="gap"><button class="btn" data-act="wi-reload">Try again</button></div>'; return; }
   if((PAGE==='appimport'||PAGE==='mapping')&&wiCfg().enabled){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>'+RLAB[PAGE][1]+'</h1></div><p class="lead">Not used while IT ATLAS reads applications, CIs and links from work items. Change them as work items, or use IT NeuroMap, then reload.</p>'; return; }
   if(LIVE&&(r==='mapping'||r==='appimport')){ m.className='ado'; m.innerHTML=crumbHTML(r)+'<div class="ptitle"><h1>'+RLAB[r][1]+'</h1></div><p class="lead">'+WI_LOCK+'</p>'; return; }
-  const noApps=!state.apps.length&&(r==='map'||r==='mapping');
+  const noApps=!state.apps.length&&(r==='neuro'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
-  m.innerHTML=(r==='map'||r==='applications'||PAGE?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro})[r]();
-  if(r==='map') afterMap();
+  m.innerHTML=(r==='applications'||PAGE?'':crumbHTML(r))+({applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro})[r]();
   if(r==='neuro') afterNeuro();
   if(r==='inventory') renderInvTable();
   if(r==='applications') renderAppList();
   if(r==='import') renderImpOut();
   if(r==='appimport') renderAppImpOut();
   if(r==='mapping') renderPal();
-  if(r!=='map') m.scrollTop=0;
+  m.scrollTop=0;
   Store.touch();
 }
 
@@ -396,8 +395,8 @@ function appChips(){
   (on.size?'<button class="clr" data-act="app-clear">Clear filters</button>':'');
 }
 function viewApplications(){
-  return '<div class="crumb2"><a href="#map" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
-  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><button class="cbtn" data-act="open-portfolio">'+ico('graph',16)+'Service map</button></div>'+
+  return '<div class="crumb2"><a href="#neuro" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
+  '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><a class="cbtn" href="#neuro">'+ico('graph',16)+esc(nmName())+'</a></div>'+
   '<div class="fbar">'+searchHTML('app-q',STYPES,ui.appq)+'<span class="sp"></span><span class="muted" id="app-count"></span></div>'+
   '<div class="fchips" id="app-chips">'+appChips()+'</div>'+
   '<div class="alist-wrap"><table class="alist compact"><thead id="app-head">'+appHead()+'</thead><tbody id="app-body"></tbody></table></div>';
@@ -427,386 +426,12 @@ function renderAppList(){
     return '<tr class="grow'+(shut?' shut':'')+'" data-act="tgl-svc" data-v="'+esc(sv)+'"><td colspan="'+nc+'">'+ico('chev',16)+esc(sv)+'<span>'+list.length+'</span></td></tr>'+(shut?'':list.map(row).join('')); }).join('');
 }
 
-/* ---------- service map: scenes ---------- */
-const NW=292;
-let scene=null, drag=null, rafPaint=0;
-const posKey=id=>ui.scope+'|'+(ui.scope==='portfolio'?'':ui.env)+'|'+id;
-const applyPos=list=>list.forEach(n=>{const o=ui.pos[posKey(n.id)]; if(o){n.x=o.x;n.y=o.y;}});
-const nodeLabel=n=>n.kind==='comp'?n.comp.name:n.kind==='app'?n.app.name:n.name;
-const nodeSel=n=>(n.kind==='infra'||n.kind==='plat')?'ci:'+n.name:n.id;
-
+/* ---------- helpers shared with the mapping page ---------- */
 function laneOf(c,env){
   if(c.tier==='client') return 'External';
   const first=ci(c.items[env][0]);
   if(first){ const z=zoneOf(first.ip); if(z==='DMZ'||z==='App'||z==='DB') return z; }
   return DEFLANE[c.tier];
-}
-const ZNAME={DMZ:'DMZ',App:'Application zone',DB:'Database zone'};
-function finishScene(nodes,edges,zones){
-  const xs=[],ys=[],xe=[],ye=[];
-  nodes.forEach(n=>{xs.push(n.x);ys.push(n.y);xe.push(n.x+n.w);ye.push(n.y+n.h);});
-  zones.forEach(z=>{xs.push(z.x);ys.push(z.y-16);xe.push(z.x+z.w);ye.push(z.y+z.h);});
-  const x=Math.min(...xs),y=Math.min(...ys);
-  return {nodes,edges,zones,bounds:{x,y,w:Math.max(...xe)-x,h:Math.max(...ye)-y}};
-}
-function sceneApp(){
-  const app=curApp(), env=ui.env, nodes=[], edges=[], zones=[], by={};
-  const ZC=['DMZ','App','DB'];
-  app.comps.forEach(c=>{
-    const key=app.id+':'+c.id, ex=c.tier!=='client'&&ui.exp.has(key), items=c.items[env], z=laneOf(c,env);
-    const n={id:'c:'+c.id,kind:'comp',comp:c,app,key,zc:z==='External'?'DMZ':z,w:c.tier==='client'?250:NW,h:c.tier==='client'?86:118+(ex?items.length*36+14:0),ex,cis:items.slice(),zone:z};
-    nodes.push(n); by[c.id]=n;
-  });
-  const used=ZC.filter(z=>nodes.some(n=>n.zc===z)), COLW=NW+120, colX=used.map((z,i)=>90+i*COLW);
-  nodes.forEach(n=>{ n.col=used.indexOf(n.zc); n.x=colX[n.col]+(NW-n.w)/2; });
-  const GY=66;
-  used.forEach((z,ix)=>{
-    const list=nodes.filter(n=>n.col===ix).sort((a,b)=>TIERS.indexOf(a.comp.tier)-TIERS.indexOf(b.comp.tier));
-    let bottom=null;
-    list.forEach(n=>{
-      const ps=app.flows.filter(f=>f.to===n.comp.id&&by[f.from]&&by[f.from].col!==n.col&&by[f.from].cy!==undefined);
-      const want=ps.length?ps.reduce((s,f)=>s+by[f.from].cy,0)/ps.length-n.h/2:null;
-      const top=bottom===null?(want===null?0:want):Math.max(bottom+GY,want===null?-1e9:want);
-      n.cy=top+n.h/2; bottom=top+n.h;
-    });
-  });
-  const minTop=Math.min(...nodes.map(n=>n.cy-n.h/2));
-  nodes.forEach(n=>{ n.y=n.cy-n.h/2-minTop+120; });
-  applyPos(nodes);
-  app.flows.forEach(f=>{ if(by[f.from]&&by[f.to]) edges.push({from:'c:'+f.from,to:'c:'+f.to,label:f.label,kind:'flow'}); });
-  if(ui.infra){
-    const inf=new Map();
-    nodes.forEach(n=>n.cis.forEach(nm=>{ const q=ci(nm); if(!q) return; [q.host,q.switch].forEach(h=>{ if(!h) return; if(!inf.has(h)) inf.set(h,[]); if(!inf.get(h).includes(n)) inf.get(h).push(n); }); }));
-    const baseY=Math.max(...nodes.map(n=>n.y+n.h))+120, inodes=[], cnt={};
-    [...inf.entries()].forEach(([name,users])=>{
-      const cx=users[0].col, k=cnt[cx]=(cnt[cx]||0)+1, q=ci(name);
-      inodes.push({id:'i:'+name,kind:'infra',name,ci:q,x:colX[cx],y:baseY+(k-1)*98,w:NW,h:78,cis:[name]});
-      users.forEach(u=>edges.push({from:u.id,to:'i:'+name,kind:'host'}));
-    });
-    applyPos(inodes); nodes.push(...inodes);
-  }
-  const zs={}; nodes.forEach(n=>{ const z=n.kind==='infra'?'Infra':n.zone; if(!z||z==='External') return; (zs[z]=zs[z]||[]).push(n); });
-  Object.entries(zs).forEach(([z,list])=>{
-    const l=Math.min(...list.map(n=>n.x))-30,t=Math.min(...list.map(n=>n.y))-54,r=Math.max(...list.map(n=>n.x+n.w))+30,b=Math.max(...list.map(n=>n.y+n.h))+30;
-    zones.push({id:z,cls:z,label:z==='Infra'?'Shared platform':(env==='dr'?'DR · ':'')+ZNAME[z],sub:z==='Infra'?'hypervisors and switches':LCIDR[env][z],x:l,y:t,w:r-l,h:b-t});
-  });
-  return finishScene(nodes,edges,zones);
-}
-function scenePortfolio(){
-  const nodes=[],edges=[],zones=[];
-  const services=[...new Set(state.apps.map(a=>a.service))];
-  const AW=320,AH=100,G=22; let y=100,maxR=0;
-  services.forEach(sv=>{
-    const apps=state.apps.filter(a=>a.service===sv), x0=90;
-    apps.forEach((a,i)=>nodes.push({id:'a:'+a.id,kind:'app',app:a,x:x0+30+i*(AW+G),y:y+56,w:AW,h:AH,cis:appCIs(a)}));
-    const w=60+apps.length*AW+(apps.length-1)*G, h=AH+56+26;
-    zones.push({id:'s:'+sv,cls:'Svc',label:sv,sub:apps.length+(apps.length===1?' application':' applications'),x:x0,y,w,h});
-    maxR=Math.max(maxR,x0+w); y+=h+54;
-  });
-  const use={};
-  state.apps.forEach(a=>appCIs(a).forEach(n=>{ const c=ci(n); if(!c) return; [(c.type!=='Server'&&c.type!=='Switch')?c.name:null,c.host].forEach(nm=>{ if(!nm) return; (use[nm]=use[nm]||new Set()).add(a.id); }); }));
-  const shared=Object.entries(use).filter(([,s])=>s.size>=2).sort((a,b)=>b[1].size-a[1].size||a[0].localeCompare(b[0]));
-  const PH=96,PG=22, total=shared.length*(PH+PG)-PG, top=100+Math.max(0,((y-154)-total)/2);
-  const px=maxR+150;
-  shared.forEach(([name,set],i)=>{
-    nodes.push({id:'p:'+name,kind:'plat',name,ci:ci(name),uses:[...set],x:px,y:top+i*(PH+PG),w:268,h:PH,cis:[name]});
-    set.forEach(aid=>edges.push({from:'a:'+aid,to:'p:'+name,kind:'dep'}));
-  });
-  applyPos(nodes);
-  if(shared.length){ const pl=nodes.filter(n=>n.kind==='plat'); const l=Math.min(...pl.map(n=>n.x))-30,t=Math.min(...pl.map(n=>n.y))-56,r=Math.max(...pl.map(n=>n.x+n.w))+30,b=Math.max(...pl.map(n=>n.y+n.h))+30; zones.push({id:'plat',cls:'Plat',label:'Shared platform',sub:'used by 2 or more applications',x:l,y:t,w:r-l,h:b-t}); }
-  return finishScene(nodes,edges,zones);
-}
-
-/* ---------- service map: node markup ---------- */
-function badgeFor(n){
-  const c=n.comp, app=n.app, items=n.cis;
-  if(ui.overlay==='owner') return pill('info',TEAM[c.tier]);
-  if(ui.overlay==='change'){ const ch=app.changes[c.id]; return ch?pill('warn',ch.id):pill('mute','No open change'); }
-  if(!items.length) return pill('warn',ui.env==='dr'?'No DR mapping':'Nothing mapped');
-  const cnt={eol:0,seen:0,soon:0}; items.forEach(x=>{const h=health(ci(x)); if(cnt[h]!==undefined)cnt[h]++;});
-  if(cnt.eol) return pill('crit',cnt.eol+' end of life');
-  if(cnt.seen) return pill('warn',cnt.seen+' not seen');
-  if(cnt.soon) return pill('warn',cnt.soon+' EOL soon');
-  return pill('ok','Healthy');
-}
-function compHTML(n){
-  const c=n.comp, st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px';
-  const base='data-id="'+esc(n.id)+'" data-sel="'+esc(n.id)+'" tabindex="0" role="button" aria-label="'+esc(c.name)+'"';
-  if(c.tier==='client') return '<div class="node n-client tier-client" '+base+' style="'+st+'"><div class="nh"><span class="ico">'+ico('user',20)+'</span><span><div class="nt">'+esc(c.name)+'</div><div class="ns">'+esc(c.tech)+'</div></span></div></div>';
-  const dots=n.cis.map(nm=>'<i class="dot '+health(ci(nm))+'" title="'+esc(nm)+'"></i>').join('');
-  const rows=n.ex?'<div class="rows">'+n.cis.map(nm=>{const x=ci(nm); return '<div class="crow'+(ui.sel==='ci:'+nm?' selrow':'')+'" data-ci="'+esc(nm)+'"'+'><span class="ci-i">'+ico(rowIcon(x,c.tier),15)+'</span><span class="cn">'+esc(nm)+'</span><span class="cip">'+esc(x?x.ip:'')+'</span><i class="dot '+health(x)+'"></i></div>';}).join('')+'</div>':'';
-  return '<div class="node tier-'+c.tier+'" '+base+' style="'+st+'"><div class="nh"><span class="ico">'+ico(TIER_ICON[c.tier],20)+'</span><span><div class="nt">'+esc(c.name)+'</div><div class="ns">'+esc(c.tech)+'</div></span>'+
-    (n.cis.length?'<button class="chev" data-toggle="'+esc(n.key)+'" aria-expanded="'+n.ex+'" aria-label="'+(n.ex?'Hide':'Show')+' servers">'+ico('chev',16)+'</button>':'')+'</div>'+
-    '<div class="nb"><span class="dots">'+dots+'</span><span class="cnt">'+(n.cis.length?n.cis.length+' '+(c.tier==='edge'?(n.cis.length===1?'device':'devices'):(n.cis.length===1?'server':'servers')):'')+'</span>'+badgeFor(n)+'</div>'+rows+'</div>';
-}
-function appNodeHTML(n){
-  const a=n.app, s=appStats(a), st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px', bad=s.eol+s.seen+s.soon;
-  return '<div class="node n-app" data-id="'+esc(n.id)+'" data-sel="'+esc(n.id)+'" title="'+esc(a.name)+'" tabindex="0" role="button" aria-label="'+esc(a.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico('grid',20)+'</span><span><div class="nt">'+esc(a.name)+'</div><div class="ns">'+esc(a.owner)+'</div></span>'+
-    '<button class="chev" data-open="'+a.id+'" title="Open architecture" aria-label="Open architecture of '+esc(a.name)+'">'+ico('arrow',16)+'</button></div>'+
-    '<div class="nb">'+critPill(a.crit)+'<span class="cnt">'+a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs</span>'+pill(bad?(s.eol?'crit':'warn'):'ok',bad?bad+' to fix':'Healthy')+'</div></div>';
-}
-function platHTML(n){
-  const x=n.ci, h=health(x), st='left:'+n.x+'px;top:'+n.y+'px;width:'+n.w+'px;height:'+n.h+'px';
-  const sub=n.kind==='plat'?(n.uses.length+' applications · '+(x?x.type:'')):((x?(x.type==='Switch'?'Switch · ':'Hypervisor · ')+(x.os||x.model):'Not in CMDB'));
-  return '<div class="node n-plat" data-id="'+esc(n.id)+'" data-sel="ci:'+esc(n.name)+'" tabindex="0" role="button" aria-label="'+esc(n.name)+'" style="'+st+'"><div class="nh"><span class="ico">'+ico(x?(TYPE_ICON[x.type]||'server'):'server',17)+'</span><span><div class="nt">'+esc(n.name)+'</div><div class="ns">'+esc(sub)+'</div></span></div><div class="nb"><span class="pill '+HPILL[h]+'">'+HLABEL[h]+'</span></div></div>';
-}
-const nodeHTML=n=>n.kind==='comp'?compHTML(n):n.kind==='app'?appNodeHTML(n):platHTML(n);
-const zoneHTML=z=>'<div class="zone z-'+z.cls+'" style="left:'+z.x+'px;top:'+z.y+'px;width:'+z.w+'px;height:'+z.h+'px"><span class="zl">'+esc(z.label)+(z.sub?'<small>'+esc(z.sub)+'</small>':'')+'</span></div>';
-
-/* ---------- service map: paint, edges, highlight ---------- */
-function paint(skipInsp){
-  scene=ui.scope==='portfolio'?scenePortfolio():sceneApp();
-  const w=$('#world'); if(!w) return;
-  const b=scene.bounds;
-  w.innerHTML=scene.zones.map(zoneHTML).join('')+'<svg id="edges" class="layer" width="'+(b.x+b.w+300)+'" height="'+(b.y+b.h+300)+'"></svg><div id="elabels"></div>'+scene.nodes.map(nodeHTML).join('');
-  paintEdges(); applyHL(); if(!skipInsp) renderInspector();
-}
-function paintEdges(){
-  const svg=$('#edges'), lab=$('#elabels'); if(!svg) return;
-  const nm=Object.fromEntries(scene.nodes.map(n=>[n.id,n]));
-  const outs={},ins={}; scene.edges.forEach((e,i)=>{ if(e.kind==='host') return; (outs[e.from]=outs[e.from]||[]).push(i); (ins[e.to]=ins[e.to]||[]).push(i); });
-  let p='<defs><marker id="m-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><marker id="m-d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z"/></marker><marker id="m-u" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>', l='';
-  scene.edges.forEach((e,i)=>{
-    const a=nm[e.from], b=nm[e.to]; if(!a||!b) return; let d,mx,my;
-    if(e.kind!=='host'&&b.x>a.x+a.w+14){
-      const oi=outs[e.from].indexOf(i),on=outs[e.from].length,ii=ins[e.to].indexOf(i),inn=ins[e.to].length;
-      const x1=a.x+a.w,y1=a.y+a.h/2+(oi-(on-1)/2)*10,x2=b.x,y2=b.y+b.h/2+(ii-(inn-1)/2)*10,dx=Math.max(44,(x2-x1)*.5);
-      d='M'+x1+','+y1+' C'+(x1+dx)+','+y1+' '+(x2-dx)+','+y2+' '+x2+','+y2; mx=(x1+x2)/2; my=(y1+y2)/2;
-    } else {
-      const down=b.y>=a.y;
-      const x1=a.x+a.w/2,y1=down?a.y+a.h:a.y,x2=b.x+b.w/2,y2=down?b.y:b.y+b.h,dy=Math.max(44,Math.abs(y2-y1)*.5)*(down?1:-1);
-      d='M'+x1+','+y1+' C'+x1+','+(y1+dy)+' '+x2+','+(y2-dy)+' '+x2+','+y2; mx=(x1+x2)/2; my=(y1+y2)/2;
-    }
-    p+='<path class="edge '+e.kind+'" data-e="'+i+'" d="'+d+'" marker-end="url(#m-n)"/>';
-    if(e.label) l+='<span class="elabel" data-e="'+i+'"'+' style="left:'+mx+'px;top:'+my+'px">'+esc(e.label)+'</span>';
-  });
-  svg.innerHTML=p; lab.innerHTML=l;
-}
-function closure(starts,dir){
-  const out=new Set(), q=[...starts];
-  while(q.length){ const x=q.shift(); scene.edges.forEach(e=>{ const a=dir==='down'?e.from:e.to, b=dir==='down'?e.to:e.from; if(a===x&&!out.has(b)&&!starts.includes(b)){out.add(b);q.push(b);} }); }
-  return out;
-}
-function focusSets(selOnly){
-  const f=selOnly?ui.sel:(ui.sel||ui.hover); if(!f||!scene) return null;
-  let ids=[f];
-  if(f.startsWith('ci:')){ const nmx=f.slice(3); ids=scene.nodes.filter(n=>(n.kind==='infra'||n.kind==='plat')?n.name===nmx:(n.cis&&n.cis.includes(nmx))).map(n=>n.id); }
-  if(!ids.length||!scene.nodes.some(n=>n.id===ids[0])) return null;
-  return {self:new Set(ids),up:closure(ids,'up'),down:closure(ids,'down')};
-}
-function applyHL(){
-  const fs=focusSets(false);
-  $$('#world .node').forEach(el=>{
-    el.classList.remove('self','up','down','dim'); if(!fs) return;
-    const id=el.dataset.id;
-    el.classList.add(fs.self.has(id)?'self':fs.up.has(id)?'up':fs.down.has(id)?'down':'dim');
-  });
-  const dnS=fs?new Set([...fs.self,...fs.down]):null, upS=fs?new Set([...fs.self,...fs.up]):null;
-  $$('#edges path.edge').forEach(p=>{
-    const e=scene.edges[+p.dataset.e]; p.classList.remove('up','down','dim'); let m='m-n';
-    if(fs){ if(dnS.has(e.from)&&dnS.has(e.to)){p.classList.add('down');m='m-d';} else if(upS.has(e.from)&&upS.has(e.to)){p.classList.add('up');m='m-u';} else p.classList.add('dim'); }
-    p.setAttribute('marker-end','url(#'+m+')');
-  });
-  $$('#elabels .elabel').forEach(l=>{ const e=scene.edges[+l.dataset.e]; const on=!fs||(dnS.has(e.from)&&dnS.has(e.to))||(upS.has(e.from)&&upS.has(e.to)); l.classList.toggle('dim',!on); });
-}
-
-/* ---------- service map: view transform ---------- */
-function applyView(smooth){ const w=$('#world'); if(!w) return; w.classList.toggle('smooth',!!smooth); w.style.transform='translate('+ui.view.x+'px,'+ui.view.y+'px) scale('+ui.view.k+')'; }
-function fitView(smooth,all){
-  const c=$('#mc'); if(!c||!scene) return; const r=c.getBoundingClientRect(), b=scene.bounds, pad=48;
-  let k=Math.min(1.05,Math.min((r.width-pad*2)/b.w,(r.height-pad*2)/b.h)), x;
-  if(all) k=Math.max(.3,k); else k=Math.max(ui.scope==='portfolio'?.55:.7,k);
-  x=b.w*k+pad*2<=r.width?(r.width-b.w*k)/2-b.x*k:pad-b.x*k;
-  const y=b.h*k+pad*2<=r.height?(r.height-b.h*k)/2-b.y*k:pad-b.y*k;
-  ui.view={k,x,y}; applyView(smooth);
-}
-function zoomAt(px,py,k,smooth){ k=Math.max(.25,Math.min(2,k)); ui.view.x=px-(px-ui.view.x)*(k/ui.view.k); ui.view.y=py-(py-ui.view.y)*(k/ui.view.k); ui.view.k=k; applyView(smooth); }
-function panTo(sel){
-  const c=$('#mc'); if(!c||!sel||!scene) return;
-  const n=scene.nodes.find(n=>n.id===sel||nodeSel(n)===sel||(sel.startsWith('ci:')&&n.cis&&n.cis.includes(sel.slice(3)))); if(!n) return;
-  const r=c.getBoundingClientRect(), k=Math.max(ui.view.k,.85);
-  ui.view={k,x:r.width/2-(n.x+n.w/2)*k,y:r.height/2-(n.y+n.h/2)*k}; applyView(true);
-}
-
-/* ---------- service map: page, toolbar, events ---------- */
-function toolHTML(){
-  const inApp=ui.scope!=='portfolio', opt=(v,l,cur)=>'<option value="'+v+'" '+(v===cur?'selected':'')+'>'+l+'</option>';
-  const names=[...state.apps.map(a=>a.name),...state.cis.map(c=>c.name)];
-  if(inApp) curApp().comps.forEach(c=>names.push(c.name));
-  return '<nav class="crumb" aria-label="Map scope"><button class="'+(inApp?'':'cur')+'" data-act="open-portfolio">All applications</button>'+(inApp?'<span class="sep">/</span><span class="cur">'+esc(curApp().name)+'</span>':'')+'</nav>'+
-  (inApp?'<div class="seg" role="group" aria-label="Environment"><button data-act="env" data-v="prod" aria-pressed="'+(ui.env==='prod')+'">Production</button><button data-act="env" data-v="dr" aria-pressed="'+(ui.env==='dr')+'">DR site</button></div>'+
-  '<div class="seg" role="group" aria-label="Detail level"><button data-act="detail" data-v="comp" aria-pressed="'+(ui.detail==='comp')+'">Overview</button><button data-act="detail" data-v="ci" aria-pressed="'+(ui.detail==='ci')+'">Servers</button><button data-act="detail" data-v="infra" aria-pressed="'+(ui.detail==='infra')+'">Servers + hosts</button></div>'+
-  '<label class="fld">Show <select class="inp" data-bind="overlay">'+opt('health','Health',ui.overlay)+opt('owner','Owning team',ui.overlay)+opt('change','Open changes',ui.overlay)+'</select></label>':'')+
-  ''+
-  '<span class="sp"></span>'+searchHTML('msearch',STYPES,'');
-}
-function viewMap(){
-  return '<div class="mtool" id="mtool">'+toolHTML()+'</div><div class="mbody">'+'<div class="mcanvas" id="mc"><div id="world"></div>'+
-  (ui.hintOff?'':'<div class="hint" id="mhint"><span>Drag to pan · scroll to zoom · click to trace impact</span><button data-act="hint-off">Got it</button></div>')+
-  '<div class="mlegend"><span><i class="ln"></i>Depends on</span><span><i class="ln r"></i>Impacted if it fails</span><span><i class="ln g"></i>Hosted on or via</span><span><i class="dot ok"></i>Healthy</span><span><i class="dot soon"></i>EOL soon or not seen</span><span><i class="dot eol"></i>End of life</span></div>'+
-  '<div class="zoomctl"><button class="zbtn" data-act="zoom" data-v="in" aria-label="Zoom in">+</button><button class="zbtn" data-act="zoom" data-v="out" aria-label="Zoom out">−</button><button class="zbtn" data-act="zoom" data-v="fit" aria-label="Fit to screen" style="font-size:13px">Fit</button></div></div>'+
-  '<aside class="insp" id="insp" aria-live="polite"></aside></div>';
-}
-function afterMap(){
-  setupMap(); ui.hover=null; paint(); fitView(false);
-  if(ui.pendingPan){ const s=ui.pendingPan; ui.pendingPan=null; setTimeout(()=>panTo(s),60); }
-}
-function select(sel){ ui.sel=sel; paint(); }
-function schedulePaint(){ if(rafPaint) return; rafPaint=requestAnimationFrame(()=>{rafPaint=0; paint(true); applyHL();}); }
-function setupMap(){
-  const c=$('#mc'); if(!c) return;
-  c.addEventListener('pointerdown',e=>{
-    if(e.button!==0||e.target.closest('.zoomctl,.hint,.mlegend,[data-toggle],[data-open]')) return;
-    const el=e.target.closest('.node'), row=e.target.closest('.crow');
-    drag={mode:el?'node':'pan',sx:e.clientX,sy:e.clientY,moved:false,el,ci:row?row.dataset.ci:null,ox:ui.view.x,oy:ui.view.y};
-    if(el){ const n=scene.nodes.find(n=>n.id===el.dataset.id); drag.n=n; drag.nx=n.x; drag.ny=n.y; }
-    c.setPointerCapture(e.pointerId);
-  });
-  c.addEventListener('pointermove',e=>{
-    if(!drag) return; const dx=e.clientX-drag.sx, dy=e.clientY-drag.sy;
-    if(!drag.moved&&Math.hypot(dx,dy)<5) return;
-    drag.moved=true;
-    if(drag.mode==='pan'){ ui.view.x=drag.ox+dx; ui.view.y=drag.oy+dy; applyView(false); c.classList.add('panning'); }
-    else { ui.pos[posKey(drag.n.id)]={x:drag.nx+dx/ui.view.k,y:drag.ny+dy/ui.view.k}; schedulePaint(); }
-  });
-  const end=e=>{
-    if(!drag) return; const d=drag; drag=null; c.classList.remove('panning');
-    try{ c.releasePointerCapture(e.pointerId); }catch(_){}
-    if(d.moved) return;
-    if(d.el){ select(d.ci?'ci:'+d.ci:d.el.dataset.sel); }
-    else if(ui.sel){ select(null); }
-  };
-  c.addEventListener('pointerup',end); c.addEventListener('pointercancel',end);
-  c.addEventListener('click',e=>{
-    const t=e.target.closest('[data-toggle]'), o=e.target.closest('[data-open]');
-    if(t){ const k=t.dataset.toggle; if(ui.exp.has(k)) ui.exp.delete(k); else ui.exp.add(k); ui.detail='custom'; $('#mtool').innerHTML=toolHTML(); paint(); }
-    else if(o){ openApp(o.dataset.open); }
-  });
-  c.addEventListener('dblclick',e=>{ const el=e.target.closest('.node[data-id^="a:"]'); if(el) openApp(el.dataset.id.slice(2)); });
-  c.addEventListener('wheel',e=>{ e.preventDefault(); const r=c.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top,ui.view.k*Math.exp(-e.deltaY*.0016),false); },{passive:false});
-  c.addEventListener('mouseover',e=>{ if(drag&&drag.moved) return; const n=e.target.closest('.node'), id=n?n.dataset.sel:null; if(id!==ui.hover){ ui.hover=id; applyHL(); } });
-  c.addEventListener('mouseleave',()=>{ if(ui.hover){ ui.hover=null; applyHL(); } });
-  c.addEventListener('keydown',e=>{ if(e.key==='Enter'&&e.target.matches('.node')){ select(e.target.dataset.sel); } });
-}
-function openApp(id){ ui.scope=id; ui.app=id; ui.sel=null; ui.pos={}; go('map'); }
-function doSearch(v){
-  const q=v.trim().toLowerCase(), ty=ui.stype.msearch||'all'; if(!q) return;
-  if(ty==='all'||ty==='app'){
-    const app=state.apps.find(a=>a.name.toLowerCase()===q);
-    if(app){ ui.scope=app.id; ui.app=app.id; ui.sel=null; render(); return; }
-    if(ty==='app'){ toast('No application called "'+v+'".'); return; }
-  }
-  if(ty==='all'||ty==='tier'){
-    const here=ui.scope!=='portfolio'?curApp().comps.find(x=>x.name.toLowerCase()===q&&x.tier!=='client'):null;
-    const other=here?null:state.apps.map(a=>({a,c:a.comps.find(x=>x.name.toLowerCase()===q&&x.tier!=='client')})).find(o=>o.c);
-    if(here){ ui.sel='c:'+here.id; paint(); panTo(ui.sel); return; }
-    if(other){ ui.scope=other.a.id; ui.app=other.a.id; ui.sel='c:'+other.c.id; ui.pendingPan=ui.sel; render(); return; }
-    if(ty==='tier'){ toast('No tier called "'+v+'".'); return; }
-  }
-  const c=state.cis.find(x=>x.name.toLowerCase()===q&&(ty==='all'||ckind(x)===ty));
-  if(c){
-    const m=mappedTo(c.name), sel='ci:'+c.name;
-    if(ui.scope==='portfolio'&&scene.nodes.some(n=>n.name===c.name)){ ui.sel=sel; paint(); panTo(sel); return; }
-    const here=m.filter(x=>x.app.id===ui.scope), pick=here[0]||m[0];
-    if(pick){ ui.scope=pick.app.id; ui.app=pick.app.id; ui.env=pick.env; ui.exp.add(pick.app.id+':'+pick.comp.id); ui.detail='custom'; ui.sel=sel; ui.pendingPan=sel; render(); return; }
-    ui.sel=sel; if(ui.scope==='portfolio') toast(c.name+' is not mapped to any application yet.'); renderInspector(); return;
-  }
-  toast('Nothing called "'+v+'" in '+(STYPES.find(t=>t[0]===ty)||['','that type'])[1].toLowerCase()+'.');
-}
-
-/* ---------- service map: inspector ---------- */
-const ihead=(icon,title,sub,cls)=>'<div class="ihead '+(cls||'')+'"><span class="ico big">'+ico(icon,22)+'</span><div><h2>'+esc(title)+'</h2><div class="ns">'+sub+'</div></div></div>';
-const ih=t=>'<h4 class="ih">'+t+'</h4>';
-const irow=(id,title,sub,right)=>'<button class="irow" data-act="sel" data-v="'+esc(id)+'"><span class="ir-t"><b>'+esc(title)+'</b>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</span>'+(right||'')+'</button>';
-function impactBlock(){
-  const fs=focusSets(true); if(!fs) return '';
-  const by=Object.fromEntries(scene.nodes.map(n=>[n.id,n]));
-  const mk=set=>[...set].map(i=>by[i]).filter(Boolean), up=mk(fs.up), dn=mk(fs.down);
-  const cisOf=l=>{const s=new Set(); l.forEach(n=>(n.cis||[]).forEach(x=>s.add(x))); return s.size;};
-  const chips=l=>l.map(n=>'<button class="ichip" data-act="sel" data-v="'+esc(nodeSel(n))+'">'+esc(nodeLabel(n))+'</button>').join('');
-  const unit=ui.scope==='portfolio'?'application':'tier';
-  return '<div class="impact"><div class="ib-h">If this fails</div>'+(up.length?'<div><b>'+up.length+'</b> '+unit+(up.length===1?'':'s')+' impacted'+(cisOf(up)?' · <b>'+cisOf(up)+'</b> CIs':'')+'</div><div class="ichips">'+chips(up)+'</div>':'<div class="muted">Nothing else depends on it.</div>')+'</div>'+
-  '<div class="depends"><div class="ib-h">It depends on</div>'+(dn.length?'<div class="ichips">'+chips(dn)+'</div>':'<div class="muted">No dependencies mapped.</div>')+'</div>';
-}
-const tile=(k,v,cls)=>'<div class="tile2'+(cls?' '+cls:'')+'"><div class="tk">'+k+'</div><div class="tv">'+v+'</div></div>';
-const tilesH=a=>'<div class="tiles2">'+a.join('')+'</div>';
-const LVL={crit:['At risk','!'],warn:['Needs attention','!'],ok:['Healthy','✓']};
-const chipH=l=>'<span class="schip '+l+'"><i>'+LVL[l][1]+'</i>'+LVL[l][0]+'</span>';
-const whyH=r=>ih('Why this status')+'<div class="why">'+r.map(x=>'<div><i class="wd '+x[0]+'"></i><span>'+esc(x[1])+'</span></div>').join('')+'</div>';
-const lvlOf=r=>r.some(x=>x[0]==='crit')?'crit':r.some(x=>x[0]==='warn')?'warn':'ok';
-const topH=(meta,clear)=>'<div class="imeta"><span>'+meta+'</span>'+(clear?'<button class="xbtn" data-act="clear-sel" aria-label="Clear selection">×</button>':'')+'</div>';
-function ciReasons(names){
-  const r=[], list=names.map(ci).filter(Boolean), by=k=>list.filter(x=>health(x)===k);
-  const eol=by('eol'), seen=by('seen'), soon=by('soon');
-  const nm=l=>l.slice(0,3).map(x=>x.name).join(', ')+(l.length>3?' +'+(l.length-3):'');
-  if(eol.length) r.push(['crit',eol.length+(eol.length===1?' CI is':' CIs are')+' past end of life ('+nm(eol)+')']);
-  if(seen.length) r.push(['warn',seen.length+(seen.length===1?' CI has':' CIs have')+' not been seen for over 30 days ('+nm(seen)+')']);
-  if(soon.length) r.push(['warn',soon.length+(soon.length===1?' CI reaches':' CIs reach')+' end of support within 90 days ('+nm(soon)+')']);
-  return r;
-}
-function inspOverview(){
-  if(ui.scope!=='portfolio') return inspApp(ui.scope,true);
-  const plat=scene.nodes.filter(n=>n.kind==='plat');
-  return '<h2 class="big">Service map</h2><p class="muted" style="margin:-6px 0 14px">How your business services, applications and shared platform fit together.</p>'+
-  '<div class="tip">'+ico('graph',18)+'<span><b>Click an application</b> to see which shared infrastructure it relies on, or a shared CI to see everything it would take down.</span></div>'+
-  '<div class="tip">'+ico('grid',18)+'<span><b>Use the arrow on an application</b> to open its tiers, flows and servers.</span></div>'+
-  ih('Shared platform, highest risk first')+'<div class="ilist">'+plat.map(n=>irow('ci:'+n.name,n.name,n.uses.length+' applications depend on it · '+(n.ci?n.ci.type:''),pill(HPILL[health(n.ci)],HLABEL[health(n.ci)]))).join('')+'</div>';
-}
-function inspApp(id,overview){
-  const a=state.apps.find(x=>x.id===id); if(!a) return '';
-  const s=appStats(a), names=appCIs(a), r=ciReasons(names), env=ui.env;
-  if(s.dr<s.total) r.push([s.dr===0?'crit':'warn',(s.total-s.dr)+' of '+s.total+' tiers have no DR mapping']);
-  if(!r.length) r.push(['ok','Every mapped CI is supported and recently seen, and every tier has DR.']);
-  const okN=names.filter(n=>health(ci(n))==='ok').length, pct=names.length?Math.round(okN/names.length*100):0;
-  let go='';
-  if(overview){
-    const att=[];
-    a.comps.filter(c=>c.tier!=='client').forEach(c=>{
-      c.items[env].forEach(nm=>{ const h=health(ci(nm)); if(h==='eol'||h==='seen'||h==='soon') att.push(irow('ci:'+nm,nm,c.name+' · '+HLABEL[h],pill(HPILL[h],HLABEL[h]))); });
-      if(env==='prod'&&!c.items.dr.length) att.push(irow('c:'+c.id,c.name,'No DR mapping',pill('warn','Gap')));
-    });
-    go=ih('Go to')+'<div class="ilist">'+(att.join('')||'<div class="muted">Nothing flagged.</div>')+'</div>'+
-       '<div class="tip" style="margin-top:12px">'+ico('graph',18)+'<span><b>Click any box</b> to trace what it depends on and what breaks if it fails. The arrow on a box lists its servers.</span></div>';
-  }
-  return topH(esc(a.code)+' · '+esc(a.service),!overview)+chipH(lvlOf(r))+'<h2 class="big">'+esc(a.name)+'</h2>'+
-  '<div class="prog"><span>CI health</span><b>'+pct+'% healthy</b></div>'+hbarHTML(names)+
-  tilesH([tile('Criticality',critPill(a.crit)),tile('Tier',esc(a.tier)),tile('Owner',esc(a.owner)),tile('RTO',esc(a.rto)),tile('Data class',esc(a.dataClass)),tile('Mapped',a.comps.filter(c=>c.tier!=='client').length+' tiers · '+s.n+' CIs'),...appFields().filter(f=>fieldVal(a,f.key)).map(f=>tile(esc(f.label),esc(fieldVal(a,f.key))))])+
-  whyH(r)+go+(overview?'':impactBlock())+
-  '<div class="bigbtns">'+(overview?'':'<button class="bigbtn primary" data-act="open-app" data-app="'+a.id+'">Open architecture</button>')+'<button class="bigbtn '+(overview?'primary':'tint')+'" data-act="edit-map" data-app="'+a.id+'">Edit mapping</button><button class="bigbtn tint" data-act="app-edit" data-app="'+a.id+'">Edit details</button></div>';
-}
-function inspComp(id){
-  const app=curApp(), c=app.comps.find(x=>x.id===id); if(!c) return inspOverview();
-  const items=c.items[ui.env], ins=app.flows.filter(f=>f.to===id), outs=app.flows.filter(f=>f.from===id), ch=app.changes[id];
-  const cn=i=>app.comps.find(x=>x.id===i).name;
-  const r=ciReasons(items);
-  if(c.tier!=='client'&&!items.length) r.push(['warn',ui.env==='dr'?'Nothing is mapped for the DR site':'No servers are mapped to this tier']);
-  if(c.tier!=='client'&&ui.env==='prod'&&!c.items.dr.length) r.push(['warn','No DR mapping for this tier']);
-  if(!r.length) r.push(['ok',c.tier==='client'?'Entry point of the application.':'All mapped CIs are supported and recently seen.']);
-  return topH(esc(app.name)+' · '+TL[c.tier],true)+chipH(lvlOf(r))+'<h2 class="big">'+esc(c.name)+'</h2>'+
-  tilesH([tile('Technology',esc(c.tech)),tile('Owning team',esc(TEAM[c.tier])),tile('Open change',ch?esc(ch.id):'None')])+
-  whyH(r)+impactBlock()+
-  (c.tier==='client'?'':ih(items.length+' '+(ui.env==='dr'?'DR':'production')+' CIs')+'<div class="ilist">'+(items.map(nm=>{const x=ci(nm),h=health(x); return irow('ci:'+nm,nm,x?x.ip+' · '+(x.os||x.model):'Not in CMDB',pill(HPILL[h],HLABEL[h]));}).join('')||'<div class="muted">Nothing mapped yet.</div>')+'</div>')+
-  ih('Traffic')+'<div class="ilist">'+ins.map(f=>irow('c:'+f.from,cn(f.from),'sends '+f.label+' to this','')).join('')+outs.map(f=>irow('c:'+f.to,cn(f.to),'this sends '+f.label,'')).join('')+((ins.length+outs.length)?'':'<div class="muted">No flows drawn.</div>')+'</div>'+
-  '';
-}
-function inspCI(name){
-  const x=ci(name); if(!x) return topH('Not found',true)+'<h2 class="big">'+esc(name)+'</h2><p class="muted">Not in the CMDB.</p>';
-  const h=health(x), maps=mappedTo(name), l=lifecycle(x.os), r=[];
-  if(h==='eol') r.push(['crit',x.os+': '+lifeText(x.os)]);
-  if(status(x)==='Not seen') r.push(['warn','Not seen for '+daysAgo(x.lastSeen)+' days'+(x.missing?' (missing from the latest export)':'')]);
-  if(h==='soon') r.push(['warn',x.os+': '+lifeText(x.os)]);
-  if(x.type==='Server'&&!maps.length) r.push(['warn','Not mapped to any application']);
-  if(!r.length) r.push(['ok',(x.os?lifeText(x.os)+'. ':'')+'Last seen '+daysAgo(x.lastSeen)+' days ago.']);
-  const link=n=>n?'<button class="linkbtn mono" data-act="sel" data-v="ci:'+esc(n)+'">'+esc(n)+'</button>':'—';
-  return topH(esc(x.id)+' · '+esc(x.type)+(x.kind?' · '+esc(x.kind):''),true)+chipH(lvlOf(r))+'<h2 class="big mono">'+esc(x.name)+'</h2>'+
-  tilesH([tile('IP address',esc(x.ip),'mono'),tile('Network zone',zoneOf(x.ip)),tile('Serial',esc(x.serial),'mono'),tile('Last seen',fd(x.lastSeen)),tile('OS / firmware',esc(x.os||'—'),'wide'),tile('Model',esc(x.model||'—'),'wide'),tile('Hosted on',link(x.host)),tile('Connected to',link(x.switch))])+
-  whyH(r)+impactBlock()+
-  ih('Used by')+'<div class="ilist">'+(maps.length?maps.map(m=>'<button class="irow" data-act="open-ci-in" data-app="'+m.app.id+'" data-comp="'+m.comp.id+'" data-env="'+esc(m.env)+'" data-v="'+esc(name)+'"><span class="ir-t"><b>'+esc(m.app.name)+'</b><small>'+esc(m.comp.name)+' · '+(m.env==='dr'?'DR':'Production')+'</small></span></button>').join(''):'<div class="muted">Not mapped to an application.</div>')+'</div>'+
-  '<div class="bigbtns">'+'<button class="bigbtn '+(maps.length?'primary':'tint')+'" data-act="open-inv" data-v="'+esc(name)+'">Open in inventory</button></div>';
-}
-function renderInspector(){
-  const el=$('#insp'); if(!el) return; const s=ui.sel;
-  el.innerHTML=!s?inspOverview():s.startsWith('c:')?inspComp(s.slice(2)):s.startsWith('a:')?inspApp(s.slice(2)):inspCI(s.slice(3));
 }
 
 /* ---------- drawers (used by the inventory page) ---------- */
@@ -1118,7 +743,7 @@ function viewMapping(){
   const app=curApp(), env=ui.env, opt=(v,l,cur)=>`<option value="${v}" ${v===cur?'selected':''}>${l}</option>`;
   const board=mapBoard(app,env);
   const bulk=ui.bulk;
-  return `<div class="ptitle"><h1>Mapping</h1><span class="sp"></span><button class="cbtn" data-act="open-arch" data-app="${app.id}" data-env="${env}">View Service Mapping</button></div>
+  return `<div class="ptitle"><h1>Mapping</h1></div>
   <p class="lead">Drag a server or device from the list onto the tier it runs. Drag a chip to another tier to move it, or back onto the list to detach it. Drag a tier's <b>Link</b> handle onto another tier to draw the traffic flow between them.</p>
   <div class="bar"><label>Application <select class="inp" data-bind="app">${state.apps.map(a=>opt(a.id,esc(a.name),ui.app)).join('')}</select></label>
   <div class="seg" role="group" aria-label="Environment"><button data-act="env" data-v="prod" aria-pressed="${env==='prod'}">Production</button><button data-act="env" data-v="dr" aria-pressed="${env==='dr'}">DR site</button></div></div>
@@ -1193,10 +818,10 @@ function openDeleteApp(id){
 }
 function deleteApp(id){
   const a=state.apps.find(x=>x.id===id); if(!a) return;
-  state.apps=state.apps.filter(x=>x.id!==id); if(ui.app===id) ui.app=(state.apps[0]||{}).id||''; if(ui.scope===id) ui.scope='portfolio'; ui.sel=null;
+  state.apps=state.apps.filter(x=>x.id!==id); if(ui.app===id) ui.app=(state.apps[0]||{}).id||''; ui.sel=null;
   closeDlg(); if(route()!=='applications'&&route()!=='settings') go('applications'); else render(); toast(a.name+' deleted.');
 }
-function resetUi(){ ui.app=(state.apps[0]||{}).id||''; ui.scope='portfolio'; ui.sel=null; ui.exp=new Set(); ui.pos={}; ui.bulk=null; ui.armed=null; }
+function resetUi(){ ui.app=(state.apps[0]||{}).id||''; ui.sel=null; ui.exp=new Set(); ui.pos={}; ui.bulk=null; ui.armed=null; }
 function clearDemo(){
   if(state.stash){
     const k=state.stash; state={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog,settings:state.settings,demo:false}; resetUi();
@@ -1209,7 +834,7 @@ function showDemo(){
   if(state.demo) return;
   const keep={cis:state.cis,apps:state.apps,nextId:state.nextId,importLog:state.importLog};
   state=Object.assign(seed(),{settings:state.settings,demo:true,stash:keep}); resetUi();
-  go('map'); render(); toast('Showing sample data. Your own data is kept aside.');
+  go('neuro'); render(); toast('Showing sample data. Your own data is kept aside.');
 }
 function exportJSON(){
   const out=LIVE?Object.assign({},state,{cis:LIVE.keep.cis,apps:LIVE.keep.apps,nextId:LIVE.keep.nextId,importLog:LIVE.keep.importLog,demo:LIVE.keep.demo,stash:LIVE.keep.stash}):state, blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'}), a=document.createElement('a');
@@ -1235,7 +860,7 @@ function restoreJSON(file){
 }
 function applyRestore(){
   const p=pendingRestore; pendingRestore=null; closeDlg(); if(!p) return;
-  const d=p.d; normalise(d); state=d; ui.app=(state.apps[0]||{}).id||''; ui.scope='portfolio'; ui.sel=null; ui.exp=new Set(); ui.pos={};
+  const d=p.d; normalise(d); state=d; ui.app=(state.apps[0]||{}).id||''; ui.sel=null; ui.exp=new Set(); ui.pos={};
   render(); toast('Backup restored: '+d.cis.length+' CIs, '+d.apps.length+' applications.');
 }
 const ID_RE=/^[A-Za-z0-9_.-]{1,64}$/, DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
@@ -1431,23 +1056,12 @@ const acts={
   'app-chip':t=>{ const v=t.dataset.v; if(ui.appF.has(v)) ui.appF.delete(v); else ui.appF.add(v); refreshApps(); },
   'app-clear':()=>{ ui.appF.clear(); refreshApps(); },
   'app-sort':t=>{ const k=t.dataset.v, o=ui.appSort; if(o.k===k) o.d=-o.d; else{ o.k=k; o.d=1; } refreshApps(); },
-  'open-app':t=>openApp(t.dataset.app),
+  'open-app':t=>{ NM.layout='tier'; NM.focus='a:'+t.dataset.app; NM.sel='a:'+t.dataset.app; NM.tab='d'; NM.edit=false; NM.more={}; go('neuro'); },
   'tgl-svc':t=>{ const v=t.dataset.v; if(ui.shut.has(v)) ui.shut.delete(v); else ui.shut.add(v); renderAppList(); },
-  'open-portfolio':()=>{ ui.scope='portfolio'; ui.sel=null; go('map'); },
-  'open-arch':t=>{ ui.scope=t.dataset.app; ui.app=t.dataset.app; if(t.dataset.env) ui.env=t.dataset.env; ui.sel=null; go('map'); },
-  'open-ci-in':t=>{ const a=state.apps.find(x=>x.id===t.dataset.app); ui.scope=a.id; ui.app=a.id; ui.env=t.dataset.env; ui.exp.add(a.id+':'+t.dataset.comp); ui.detail='custom'; ui.sel='ci:'+t.dataset.v; ui.pendingPan=ui.sel; render(); },
   'open-inv':t=>{ ui.inv.q=t.dataset.v; go('inventory'); },
-  'env':t=>{ ui.env=t.dataset.v; ui.sel=null; render(); },
-  'detail':t=>{ const app=curApp(), v=t.dataset.v; ui.detail=v; ui.exp=new Set(v==='comp'?[]:app.comps.filter(c=>c.tier!=='client').map(c=>app.id+':'+c.id)); ui.infra=v==='infra'; render(); },
-  'sel':t=>{ ui.sel=t.dataset.v; paint(); panTo(ui.sel); },
-  'zoom':t=>{ const c=$('#mc'), r=c.getBoundingClientRect(), v=t.dataset.v; if(v==='fit') fitView(true,true); else zoomAt(r.width/2,r.height/2,ui.view.k*(v==='in'?1.25:.8),true); },
-  'hint-off':()=>{ ui.hintOff=true; const h=$('#mhint'); if(h) h.remove(); },
   'ci':t=>drawerCI(t.dataset.v),
   'close':closeDrawer,
-  'clear-sel':()=>{ ui.sel=null; paint(); },
   'copy-sql':()=>{ const ta=$('#sql-text'); ta.select(); (navigator.clipboard?navigator.clipboard.writeText(SQL):Promise.reject()).then(()=>toast('SQL copied.')).catch(()=>toast('Press Ctrl+C to copy the selected SQL.')); },
-  'edit-map':t=>{ ui.app=t.dataset.app; ui.bulk=null; go('mapping'); },
-  'go-mapping':()=>{ ui.bulk=null; go('mapping'); },
   'imp-sample':()=>{ ui.imp.csv=buildSample(); ui.imp.res=null; render(); },
   'imp-run':()=>{ ui.imp.csv=$('#imp-csv').value; ui.imp.res=analyze(ui.imp.csv); renderImpOut(); },
   'imp-apply':applyImport,
@@ -1481,9 +1095,7 @@ document.addEventListener('keydown',e=>{
 });
 const binds={
   'app-group':t=>{ ui.appGroup=t.checked; render(); },
-  'scope':t=>{ ui.scope=t.value; if(t.value!=='portfolio') ui.app=t.value; ui.sel=null; render(); },
   'app':t=>{ ui.app=t.value; ui.sel=null; ui.bulk=null; render(); },
-  'overlay':t=>{ ui.overlay=t.value; paint(); },
   'inv-h':t=>{ ui.inv.h=t.value; renderInvTable(); },
   'inv-unm':t=>{ ui.inv.unm=t.checked; renderInvTable(); }
 };
@@ -1493,13 +1105,12 @@ document.addEventListener('change',e=>{
   if(t.dataset&&t.dataset.stype){ const id=t.dataset.stype, inp=$('#'+id); ui.stype[id]=t.value; inp.setAttribute('list','dl-'+t.value); inp.placeholder=PH[t.value]||'Search'; inp.focus(); if(id==='inv-q') renderInvTable(); if(id==='app-q') renderAppList(); return; }
   if(t.id==='restore-file'&&t.files[0]){ restoreJSON(t.files[0]); t.value=''; return; }
   if(t.id==='set-logo'){ setLogo(t.files[0]); t.value=''; return; }
-  if(t.id==='msearch'){ doSearch(t.value); t.value=''; return; }
   if(t.id==='aimp-file'&&t.files[0]){ if(t.files[0].size>2*1024*1024){ toast('That file is over 2 MB.'); t.value=''; return; } const fr=new FileReader(); fr.onload=()=>{ ui.aimp.csv=String(fr.result); ui.aimp.res=analyzeApps(ui.aimp.csv); render(); }; fr.readAsText(t.files[0]); t.value=''; return; }
   if(t.id==='imp-file'&&t.files[0]){ const fr=new FileReader(); fr.onload=()=>{ ui.imp.csv=String(fr.result); ui.imp.res=analyze(ui.imp.csv); render(); }; fr.readAsText(t.files[0]); }
 });
 
 /* ---------- IT NeuroMap: applications, servers, hosts, storage and network on one connected canvas ---------- */
-const NM={lens:'support',depth:2,env:'all',focus:'',sel:null,hov:null,edit:false,fs:false,more:{},tab:'d',anim:true,v:null};
+const NM={layout:'graph',lens:'support',depth:2,env:'all',focus:'',sel:null,hov:null,edit:false,fs:false,more:{},tab:'d',anim:true,v:null};
 const nmName=()=>{ const n=state&&state.settings&&state.settings.mapName; return (typeof n==='string'&&n.trim())?n.trim().slice(0,30):'IT NeuroMap'; };
 const nmCol=c=>c.type==='Server'?1:c.type==='Hypervisor'?2:3;
 const NM_COLS=['Applications','Servers','Hosts','Storage and network'];
@@ -1515,8 +1126,9 @@ function nmGraph(){
   state.cis.forEach(c=>[['host','Runs on'],['switch','Connected to'],['storage','Stored on']].forEach(([f,rel])=>{ const t=c[f]&&byName.get(c[f]); if(t&&t!==c) add('c:'+c.id,'c:'+t.id,rel); }));
   return {nodes,edges};
 }
-const nmLabel=e=>e.rel==='app'?([...e.tiers].slice(0,2).join(', ')+(e.tiers.size>2?'…':'')+' · '+[...e.envs].map(x=>x.toUpperCase()).join('/')):e.rel;
+const nmLabel=e=>e.rel==='flow'?(e.label||''):e.rel==='app'?([...e.tiers].slice(0,2).join(', ')+(e.tiers.size>2?'…':'')+' · '+[...e.envs].map(x=>x.toUpperCase()).join('/')):e.rel;
 function nmView(){
+  if(NM.layout==='tier') return nmTierView();
   const g=nmGraph(), nodes=g.nodes;
   let edges=g.edges.filter(e=>NM.env==='all'||e.a[0]!=='a'||e.envs.has(NM.env));
   const direct=new Set(); edges.forEach(e=>{ if(e.a[0]==='a') direct.add(e.b); });
@@ -1548,11 +1160,32 @@ function nmView(){
   const shown=cols.map((c,i)=>i).filter(i=>cols[i].length||hidden[i]);
   return {nodes,all:g.edges,edges,cols,hidden,shown,imp,focus,vis,total:{cis:state.cis.length,apps:state.apps.length}};
 }
+function nmTierView(){
+  const g=nmGraph(), nodes=g.nodes, byName=new Map(state.cis.map(c=>[c.name,c]));
+  let fk=NM.focus&&NM.focus[0]==='a'&&nodes.has(NM.focus)?NM.focus:'';
+  if(!fk){ const rank={Critical:0,High:1,Medium:2,Low:3}, a=state.apps.slice().sort((x,y)=>(rank[x.crit]??4)-(rank[y.crit]??4)||x.name.localeCompare(y.name))[0]; if(a){ fk='a:'+a.id; NM.focus=fk; } }
+  const app=fk?nodes.get(fk).app:null, cols=[], labels=[], edges=[], envs=NM.env==='all'?['prod','dr']:[NM.env];
+  if(app){
+    app.comps.slice().sort((x,y)=>TIERS.indexOf(x.tier)-TIERS.indexOf(y.tier)).forEach(cp=>{
+      const comp={k:'k:'+cp.id,comp:cp,app,name:cp.name,col:cols.length,kids:[]}, seen=new Set();
+      envs.forEach(env=>(cp.items[env]||[]).forEach(n=>{ const c=byName.get(n); if(!c||seen.has(c.id)) return; seen.add(c.id); comp.kids.push(Object.assign({},nodes.get('c:'+c.id),{env,col:cols.length})); }));
+      nodes.set(comp.k,comp); cols.push([comp,...comp.kids]); labels.push(TL[cp.tier]||cp.tier);
+    });
+    const ids=new Set(cols.map(c=>c[0].comp.id)), flows=(app.flows||[]).filter(f=>ids.has(f.from)&&ids.has(f.to)), mk=(a,b,label)=>edges.push({a,b,rel:'flow',label:label||'',envs:new Set(),tiers:new Set()});
+    if(flows.length) flows.forEach(f=>mk('k:'+f.from,'k:'+f.to,f.label)); else for(let i=0;i<cols.length-1;i++) mk(cols[i][0].k,cols[i+1][0].k,'');
+  }
+  return {tier:true,nodes,all:g.edges,edges,cols,hidden:cols.map(()=>0),shown:cols.map((c,i)=>i),imp:null,focus:fk,vis:new Set(),labels,app};
+}
+function nmComp(n,i){
+  const hs=n.kids.map(k=>health(k.ci)), tone=!hs.length?'mute':hs.includes('eol')?'crit':(hs.includes('seen')||hs.includes('soon'))?'warn':'ok';
+  return '<button class="nm-n comp" data-act="nm-comp" data-k="'+esc(n.k)+'" style="--i:'+i+'"><span class="nm-dot '+tone+'"></span><span class="nm-t"><b>'+esc(n.name)+'</b><small>'+esc(n.comp.tech||'')+'</small></span><span class="pill mute">'+n.kids.length+'</span></button>';
+}
 function nmNode(n,i,v){
+  if(n.comp) return nmComp(n,i);
   const h=n.app?nmAppHealth(n.app):health(n.ci), tone=nmTone(h);
-  let cls='nm-n'+(n.app?' app':'')+(NM.sel===n.k?' sel':'')+(NM.focus===n.k?' foc':'');
+  let cls='nm-n'+(n.app?' app':'')+(NM.sel===n.k?' sel':'')+(NM.focus===n.k?' foc':'')+(v.tier?' kid':'');
   if(v.imp) cls+=v.imp.has(n.k)?' imp':' dim';
-  const sub=n.app?esc(n.app.service||''):esc(n.ci.type)+(n.ci.os?' · '+esc(n.ci.os):'');
+  const sub=n.app?esc(n.app.service||''):esc(n.ci.type)+(n.ci.os?' · '+esc(n.ci.os):'')+(v.tier&&n.env==='dr'?' · DR':'');
   const dot=NM.lens==='support'?'<span class="nm-dot '+tone+'" title="'+esc(HLABEL[h])+'"></span>':'<span class="nm-dot imp"></span>';
   return '<button class="'+cls+'" data-act="nm-sel" data-k="'+esc(n.k)+'" style="--i:'+i+'">'+dot+'<span class="nm-t"><b>'+esc(n.name)+'</b><small>'+sub+'</small></span>'+(n.app?critPill(n.app.crit):'')+'</button>';
 }
@@ -1563,18 +1196,20 @@ function viewNeuro(){
   let msg='';
   if(NM.lens==='impact') msg=NM.sel&&v.imp?'<b>'+[...v.imp].filter(k=>k[0]==='a').length+'</b> application(s) depend on <b>'+esc(v.nodes.get(NM.sel).name)+'</b>, directly or through other items.':'Select any item to see every application that would be affected if it failed.';
   else msg='Dot colour shows support status: <span class="nm-dot ok"></span> supported, <span class="nm-dot warn"></span> ending soon or not seen, <span class="nm-dot crit"></span> end of life.';
-  const hiddenCis=state.cis.length-[...v.vis].filter(k=>k[0]==='c').length;
-  const colsHtml=v.shown.map(ci=>'<div class="nm-col"><h4>'+NM_COLS[ci]+'</h4>'+v.cols[ci].map((n,i)=>nmNode(n,i,v)).join('')+(v.hidden[ci]?'<button class="nm-more" data-act="nm-more" data-c="'+ci+'">+'+v.hidden[ci]+' more</button>':'')+'</div>').join('');
-  const empty=!v.edges.length&&!v.focus?'<div class="nm-empty"><b>Nothing is connected yet</b><span>Map servers to applications on the Mapping page, and set Hosted on, Connected to or Stored on on each CI, then they appear here.</span></div>':'';
+  if(v.tier) msg=v.app?'Tiers of <b>'+esc(v.app.name)+'</b>, left to right. Lines show how a request flows between tiers.':'There are no applications yet.';
+  const hiddenCis=v.tier?0:state.cis.length-[...v.vis].filter(k=>k[0]==='c').length;
+  const colsHtml=v.shown.map(ci=>'<div class="nm-col"><h4>'+esc((v.labels||NM_COLS)[ci])+'</h4>'+v.cols[ci].map((n,i)=>nmNode(n,i,v)).join('')+(v.hidden[ci]?'<button class="nm-more" data-act="nm-more" data-c="'+ci+'">+'+v.hidden[ci]+' more</button>':'')+'</div>').join('');
+  const empty=!v.tier&&!v.edges.length&&!v.focus?'<div class="nm-empty"><b>Nothing is connected yet</b><span>Map servers to applications on the Mapping page, and set Hosted on, Connected to or Stored on on each CI, then they appear here.</span></div>':'';
   return '<div id="nm-wrap" class="'+(NM.fs?'fs':'')+'"><div class="ptitle"><h1>'+esc(nmName())+'</h1></div>'+
    '<div class="nm-ctrl">'+
     '<label class="nm-f nm-focus"><span>Focus</span><input class="inp" id="nm-focus" list="nm-dl" placeholder="Type an application or CI" autocomplete="off" value="'+esc(fname)+'" aria-label="Focus on an application or CI"></label>'+dl+
+    sel('nm-layout',[['graph','Connections'],['tier','By tier']],NM.layout,'Layout')+
     sel('nm-lens',[['support','Support status'],['impact','Impact']],NM.lens,'Lens')+
-    sel('nm-depth',[[0,'Servers'],[1,'+ Hosts'],[2,'Full chain']],NM.depth,'Depth')+
+    sel('nm-depth',[[0,'Servers'],[1,'+ Hosts'],[2,'Full chain']],NM.depth,'Depth').replace('<select ','<select '+(v.tier?'disabled ':''))+
     sel('nm-env',[['all','All'],['prod','Prod'],['dr','DR']],NM.env,'Env')+
     '<span class="nm-sp"></span><button class="btn" data-act="nm-reset">Reset</button><button class="btn" data-act="nm-fs">'+(NM.fs?'Exit full screen':'Full screen')+'</button></div>'+
    '<div class="nm-msg">'+msg+(hiddenCis>0&&!v.focus?' <span class="muted">'+hiddenCis+' CI(s) not connected to anything are hidden.</span>':'')+'</div>'+
-   '<div class="nm-canvas" id="nm-cv"><div class="nm-in'+(NM.anim?' nm-anim':'')+'" id="nm-in"><svg class="nm-svg" id="nm-l1" aria-hidden="true"></svg><div class="nm-cols">'+colsHtml+'</div><svg class="nm-svg top" id="nm-l2" aria-hidden="true"></svg></div>'+empty+'</div></div>';
+   '<div class="nm-canvas" id="nm-cv"><div class="nm-in'+(NM.anim?' nm-anim':'')+(v.tier?' tier':'')+'" id="nm-in"><svg class="nm-svg" id="nm-l1" aria-hidden="true"></svg><div class="nm-cols">'+colsHtml+'</div><svg class="nm-svg nm-over" id="nm-l2" aria-hidden="true"></svg></div>'+empty+'</div></div>';
 }
 function nmElbow(x1,y1,x2,y2,xm){
   if(Math.abs(y2-y1)<1) return 'M'+x1+' '+y1+'H'+x2;
@@ -1589,9 +1224,9 @@ function nmPaint(){
   const act=NM.hov||NM.sel, v=NM.v, lane=new Map(), lines=[], labels=[];
   v.edges.forEach(e=>{ const p=pos.get(e.a), q=pos.get(e.b); if(!p||!q||q.l<=p.r) return;
     const n=lane.get(e.a)||0; lane.set(e.a,n+1); const xm=Math.min(q.l-10,p.r+16+(n%6)*7);
-    const hot=v.imp?(v.imp.has(e.a)&&v.imp.has(e.b)):(act&&(e.a===act||e.b===act));
+    const hot=v.tier?true:v.imp?(v.imp.has(e.a)&&v.imp.has(e.b)):(act&&(e.a===act||e.b===act));
     lines.push({d:nmElbow(Math.round(p.r),Math.round(p.y),Math.round(q.l-2),Math.round(q.y),Math.round(xm)),hot:!!hot,dim:!!(act||v.imp)&&!hot});
-    if(hot&&(!v.imp||act&&(e.a===act||e.b===act))) labels.push({x:xm,y:(p.y+q.y)/2,t:nmLabel(e)}); });
+    const lt=nmLabel(e); if(lt&&(v.tier||hot&&(!v.imp||act&&(e.a===act||e.b===act)))) labels.push({x:v.tier?(p.r+q.l)/2:xm,y:(p.y+q.y)/2,t:lt}); });
   lines.sort((a,b)=>a.hot-b.hot);
   l1.innerHTML='<defs><marker id="nm-ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="nm-arh"/></marker><marker id="nm-ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" class="nm-arh hot"/></marker></defs>'+
     lines.map(l=>'<path class="nm-e'+(l.hot?' hot':'')+(l.dim?' dim':'')+'" d="'+l.d+'" pathLength="1" marker-end="url(#'+(l.hot?'nm-ah':'nm-ar')+')"/>').join('');
@@ -1633,11 +1268,12 @@ function nmDrawer(){
 function nmSave(msg){ Store.touch(); nmRefresh(false); nmDrawer(); if(msg) toast(msg); }
 Object.assign(acts,{
   'nm-sel':t=>{ NM.sel=t.dataset.k; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
+  'nm-comp':()=>{ NM.sel=NM.focus; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
   'nm-close':()=>{ closeDrawer(); NM.edit=false; },
   'nm-tab':t=>{ NM.tab=t.dataset.v; nmDrawer(); },
   'nm-edit':()=>{ if(!nmCanEdit()) return; NM.edit=!NM.edit; nmDrawer(); },
   'nm-more':t=>{ NM.more[t.dataset.c]=true; nmRefresh(false); },
-  'nm-reset':()=>{ Object.assign(NM,{lens:'support',depth:2,env:'all',focus:'',sel:null,hov:null,edit:false,more:{}}); closeDrawer(); nmRefresh(true); },
+  'nm-reset':()=>{ Object.assign(NM,{layout:'graph',lens:'support',depth:2,env:'all',focus:'',sel:null,hov:null,edit:false,more:{}}); closeDrawer(); nmRefresh(true); },
   'nm-fs':()=>{ NM.fs=!NM.fs; const m=document.documentElement, open=!$('#drawer').hidden; try{ if(NM.fs){ if(m.requestFullscreen) m.requestFullscreen().catch(()=>{}); } else if(document.fullscreenElement) document.exitFullscreen(); }catch(e){} nmRefresh(false); if(NM.sel&&open) nmDrawer(); },
   'nm-save':()=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel); if(!n||!n.ci) return; const c=n.ci;
     c.host=$('#nm-e-host').value; c.switch=$('#nm-e-switch').value; c.storage=$('#nm-e-storage').value; if(c.type==='Server') c.kind=c.host?'VM':'Physical'; nmSave('Connections saved.'); },
@@ -1648,10 +1284,11 @@ Object.assign(acts,{
     if(cp.items[env].includes(ci.name)) return toast('Already mapped there.'); cp.items[env].push(ci.name); nmSave('Added.'); }
 });
 document.addEventListener('change',e=>{ const t=e.target, id=t.id; if(!id||id.indexOf('nm-')!==0||route()!=='neuro') return;
-  if(id==='nm-lens'){ NM.lens=t.value==='impact'?'impact':'support'; nmRefresh(false); }
+  if(id==='nm-layout'){ NM.layout=t.value==='tier'?'tier':'graph'; NM.sel=null; closeDrawer(); nmRefresh(true); }
+  else if(id==='nm-lens'){ NM.lens=t.value==='impact'?'impact':'support'; nmRefresh(false); }
   else if(id==='nm-depth'){ NM.depth=Math.max(0,Math.min(2,+t.value||0)); nmRefresh(true); }
   else if(id==='nm-env'){ NM.env=['prod','dr'].includes(t.value)?t.value:'all'; nmRefresh(true); }
-  else if(id==='nm-focus'){ const q=t.value.trim().toLowerCase(); if(!q){ NM.focus=''; nmRefresh(true); return; } const n=[...NM.v.nodes.values()].find(x=>x.name.toLowerCase()===q); if(!n){ toast('No application or CI named "'+t.value.trim()+'".'); return; } NM.focus=n.k; NM.sel=n.k; NM.tab='d'; NM.edit=false; nmRefresh(true); nmDrawer(); }
+  else if(id==='nm-focus'){ const q=t.value.trim().toLowerCase(); if(!q){ NM.focus=''; nmRefresh(true); return; } const n=[...NM.v.nodes.values()].find(x=>x.name.toLowerCase()===q); if(!n){ toast('No application or CI named "'+t.value.trim()+'".'); return; } NM.focus=n.k; NM.sel=n.k; NM.tab='d'; NM.edit=false; if(NM.layout==='tier'&&n.ci){ const m=mappedTo(n.name)[0]; if(m) NM.focus='a:'+m.app.id; } nmRefresh(true); nmDrawer(); }
 });
 document.addEventListener('input',e=>{ if(e.target.id!=='set-map') return; const v=e.target.value.trim().slice(0,30); state.settings=Object.assign(brand(),{mapName:v}); $$('.nm-navlab').forEach(x=>x.textContent=nmName()); Store.touch(); });
 document.addEventListener('mouseover',e=>{ if(route()!=='neuro'||!NM.v) return; const n=e.target.closest&&e.target.closest('.nm-n'), k=n?n.dataset.k:null; if(k!==NM.hov){ NM.hov=k; nmPaint(); } });

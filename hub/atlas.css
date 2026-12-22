@@ -738,7 +738,7 @@ body.hosted .railbrand{display:flex}
 .nm-col{width:262px;flex:none;display:flex;flex-direction:column;gap:9px}
 .nm-col h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .nm-svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
-.nm-svg.top{z-index:3}
+.nm-svg.nm-over{z-index:3}
 .nm-n{position:relative;z-index:2;display:flex;align-items:center;gap:9px;text-align:left;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px;cursor:pointer;font:inherit;color:var(--ink);transition:border-color .15s,box-shadow .15s,opacity .15s}
 .nm-n:hover{border-color:var(--accent);box-shadow:0 2px 10px rgba(0,0,0,.1)}
 .nm-n.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft),0 2px 10px rgba(0,0,0,.1)}
@@ -792,3 +792,8 @@ body.hosted .railbrand{display:flex}
 .demobox.wibox{background:var(--accent-soft);border-color:var(--line);color:var(--ink)}
 .setcard table.alist{width:100%;table-layout:fixed}.setcard table.alist td,.setcard table.alist th{white-space:normal;word-break:break-word;vertical-align:top}
 .solo a[href^="#"],.solo [data-act="open-arch"]{display:none!important}
+
+.nm-in.tier .nm-cols{gap:78px}
+.nm-in.tier .nm-col{width:208px}
+.nm-n.comp{background:var(--accent-soft);border-color:var(--accent);margin-bottom:2px}
+.nm-n.kid{margin-left:10px;width:calc(100% - 10px)}
