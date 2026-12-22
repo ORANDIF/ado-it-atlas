@@ -301,8 +301,8 @@ function render(){
   m.className=r==='map'?'mapmode':'ado'; if(r==='neuro') NM.anim=true; if(r!=='neuro') NM.fs=false; document.body.classList.toggle('nmfs',r==='neuro'&&NM.fs);
   if(PAGE&&accessState===null){ m.innerHTML='<p class="lead" style="margin-top:20px">Checking access…</p>'; checkAccess().then(()=>render()); return; }
   if(PAGE&&!accessState){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you (or your team) under IT ATLAS settings, Access.</p>'+(accessErr?'<p class="muted">Team membership could not be checked, so access was denied.</p>':''); return; }
-  if(!PAGE&&WILOAD){ m.className='ado'; m.innerHTML='<p class="lead" style="margin-top:20px">Loading work items…</p>'; return; }
-  if(PAGE==='import'&&wiCfg().enabled){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">Paused while IT ATLAS reads applications and CIs from work items. The import will create and update work items in a later version.</p>'; return; }
+  if((!PAGE||PAGE==='import')&&WILOAD){ m.className='ado'; m.innerHTML='<p class="lead" style="margin-top:20px">Loading work items…</p>'; return; }
+  if(PAGE==='import'&&wiCfg().enabled&&!LIVE){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">The work items could not be read, so the import is unavailable.</p>'+(WIERR?'<p class="muted">'+esc(WIERR)+'</p>':'')+'<div class="gap"><button class="btn" data-act="wi-reload">Try again</button></div>'; return; }
   if(LIVE&&(r==='mapping'||r==='appimport')){ m.className='ado'; m.innerHTML=crumbHTML(r)+'<div class="ptitle"><h1>'+RLAB[r][1]+'</h1></div><p class="lead">'+WI_LOCK+'</p>'; return; }
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
@@ -984,7 +984,7 @@ function renderImpOut(){
   o.innerHTML=`<div class="tiles" style="margin-top:6px"><div class="tile"><b>${n('new')}</b><span>New CIs</span></div><div class="tile"><b>${n('changed')}</b><span>Changed</span></div><div class="tile"><b>${n('unchanged')}</b><span>Unchanged (no write)</span></div><div class="tile ${n('rejected')?'c':''}"><b>${n('rejected')}</b><span>Rejected rows</span></div><div class="tile ${r.missing.length?'w':''}"><b>${r.missing.length}</b><span>In CMDB but not in file</span></div></div>
   <div class="tblwrap"><table><thead><tr><th>Line</th><th>Asset</th><th>Action</th><th>Detail</th></tr></thead><tbody>${shown.map(x=>`<tr><td class="num">${x.line}</td><td class="mono">${esc(x.row.name||'(blank)')}<small>${esc(x.row.serial||'no serial')}</small></td><td>${pill(badge[x.action],x.action[0].toUpperCase()+x.action.slice(1))}</td><td>${esc(x.note)}</td></tr>`).join('')||'<tr><td colspan="4" class="muted">Nothing to change.</td></tr>'}</tbody></table></div>
   ${r.missing.length?`<p class="muted" style="margin-top:10px">Not in this file: <span class="mono">${r.missing.map(c=>esc(c.name)).join(', ')}</span></p>`:''}
-  <div class="bar"><label><input type="checkbox" id="imp-miss" ${r.missing.length?'checked':''}> Flag CIs missing from the file as "Not seen" (never deleted)</label><span class="sp"></span><button class="btn primary" data-act="imp-apply" ${n('new')+n('changed')+(r.missing.length?1:0)===0?'disabled':''}>Apply to CMDB</button></div>`;
+  <div class="bar">${LIVE?'<span class="muted">Work items missing from the file are left unchanged. Close or retire them in the work item.</span>':'<label><input type="checkbox" id="imp-miss" '+(r.missing.length?'checked':'')+'> Flag CIs missing from the file as "Not seen" (never deleted)</label>'}<span class="sp"></span><button class="btn primary" data-act="imp-apply" ${n('new')+n('changed')+(!LIVE&&r.missing.length?1:0)===0?'disabled':''}>${LIVE?'Apply to work items':'Apply to CMDB'}</button></div>`;
 }
 function applyImport(){
   const r=ui.imp.res; if(!r||r.error) return;
@@ -1741,7 +1741,7 @@ function wiBox(){
   if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs, <b>'+s.links+'</b> links. '+(wiWriteIssue()?'Read-only for now.':'Edits in IT NeuroMap are saved to work items.')+'<button class="btn" data-act="wi-reload">Reload</button></div>'; }
   return '';
 }
-const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|imp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm)$/;
+const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm)$/;
 const WI_LOCK='Read-only here while IT ATLAS reads from work items. Edit the work item, or use IT NeuroMap, then reload.';
 /* settings tab */
 async function wiProjects(){ const r=await api('_apis/projects?$top=500&api-version=6.0'); WS.projects=(r.value||[]).map(p=>p.name).sort((a,b)=>a.localeCompare(b)); }
@@ -1782,6 +1782,7 @@ function wiTab(tabs){
    (WS.err?'<p style="color:var(--crit);margin:8px 0 0">'+esc(WS.err)+'</p>':'')+
    '<div class="gap" style="margin-top:12px"><button class="btn" data-act="wi-test">Test load</button><button class="btn" data-act="wi-redetect">Re-detect fields</button></div><div id="wi-out" class="muted" style="margin-top:10px">'+WS.out+'</div></div>'+
    (fieldCard?'<div class="setcard" style="margin-top:18px"><h2>Fields</h2><p class="muted" style="margin:0 0 6px">ATLAS matched fields by name. Change a match here, or choose Not mapped to skip it.</p>'+fieldCard+'</div>':'')+
+   '<div class="setcard" style="margin-top:18px"><h2>Convert stored data</h2><p class="muted" style="margin:0 0 8px">One time: create work items from the applications, CIs and links already stored in IT ATLAS. Existing work items are matched on serial number or title and skipped, so it is safe to run again. Needs the fields above to be mapped. Owner is written as text, so an identity-type owner field may reject names.</p><div class="gap"><button class="btn" data-act="wi-conv-plan">Check what would be created</button></div><div id="wi-conv-out" style="margin-top:10px"></div></div>'+
    '<div class="setcard" style="margin-top:18px"><h2>Setup guide</h2><p class="muted" style="margin:0 0 6px">One-time setup by a collection administrator, in Collection settings, Process: make a copy of your process (inherit from Agile or Basic), add the three work item types below with these fields, and make sure the CMDB project uses that process. Use the state Closed or Removed to retire an item. Closed, Removed and Retired items are not loaded.</p>'+guide+'</div>';
 }
 Object.assign(acts,{
@@ -1865,6 +1866,89 @@ acts['nm-map']=()=>{
   },'Saved to work items.');
 };
 
+
+/* ---------- step 4: import into work items, and convert stored data ---------- */
+async function wiCreate(group,title,vals){
+  const c=wiCfg(), m=c.map[group], ops=[{op:'add',path:'/fields/System.Title',value:String(title).slice(0,250)}];
+  Object.keys(vals).forEach(k=>{ if(m[k]&&vals[k]!==''&&vals[k]!=null) ops.push({op:'add',path:'/fields/'+m[k],value:String(vals[k]).slice(0,250)}); });
+  const r=await api(encodeURIComponent(c.project)+'/_apis/wit/workitems/$'+encodeURIComponent(c.types[group])+'?api-version=6.0',{method:'POST',headers:wiPatchHdr,body:JSON.stringify(ops)});
+  return r.id;
+}
+async function wiUpdate(group,id,title,vals){
+  const m=wiCfg().map[group], ops=[]; if(title) ops.push({op:'add',path:'/fields/System.Title',value:String(title).slice(0,250)});
+  Object.keys(vals).forEach(k=>{ if(m[k]&&vals[k]!==''&&vals[k]!=null) ops.push({op:'add',path:'/fields/'+m[k],value:String(vals[k]).slice(0,250)}); });
+  if(ops.length) await api('_apis/wit/workitems/'+id+'?api-version=6.0',{method:'PATCH',headers:wiPatchHdr,body:JSON.stringify(ops)});
+}
+async function wiPool(tasks,n,prog){ let i=0,done=0; const errs=[]; await Promise.all(Array.from({length:n},async()=>{ while(i<tasks.length){ const t=tasks[i++]; try{ await t(); }catch(e){ errs.push(wiErr(e)); } done++; if(prog) prog(done,tasks.length); } })); return errs; }
+function wiLinkIssue(){ const c=wiCfg(), m=c.map.rel; if(!c.types.rel) return 'the CI Relationship type is not chosen'; const miss=[['from','From CI'],['to','To CI'],['relation','Relation type']].filter(x=>!m[x[0]]).map(x=>x[1]); return miss.length?'these CI Relationship fields are not mapped: '+miss.join(', '):''; }
+function wiImportIssue(){ const c=wiCfg(); if(!c.map.ci.serial) return 'Map the Serial number field of the Infrastructure CI type on the Work items tab first. It is the match key.'; return ''; }
+const impOrig=acts['imp-apply'];
+acts['imp-apply']=()=>{
+  if(!LIVE) return impOrig(); if(WRITING) return;
+  const r=ui.imp.res; if(!r||r.error) return; const issue=wiImportIssue(); if(issue){ toast(issue); return; }
+  const todo=r.list.filter(x=>x.action==='new'||x.action==='changed'); if(!todo.length){ toast('Nothing to apply.'); return; }
+  WRITING=true; let nn=0,nc=0,nl=0,unres=0; const prog=(d,t)=>toast('Writing '+d+' of '+t+'…'), done=[];
+  const tasks=todo.map(x=>async()=>{
+    const w=x.row;
+    if(x.action==='new'){ const id=await wiCreate('ci',w.name,{type:w.type,ip:w.ip,serial:w.serial,os:w.os,model:w.model,lastSeen:w.lastSeen});
+      const ci={id:'WI-'+id,type:w.type,name:w.name,ip:w.ip,serial:w.serial,os:w.os,model:w.model,kind:w.type==='Server'?'Physical':'',host:'',switch:'',storage:'',lastSeen:w.lastSeen,missing:false,wi:id}; state.cis.push(ci); done.push([ci,w]); nn++; }
+    else { const ci=state.cis.find(k=>k.serial===w.serial); if(!ci) return; await wiUpdate('ci',ci.wi,w.name,{ip:w.ip,os:w.os,model:w.model,lastSeen:w.lastSeen});
+      Object.assign(ci,{name:w.name,ip:w.ip||ci.ip,os:w.os||ci.os,model:w.model||ci.model,lastSeen:w.lastSeen}); done.push([ci,w]); nc++; }
+  });
+  return wiPool(tasks,4,prog).then(async errs=>{
+    const lissue=wiLinkIssue(); let skipped=0;
+    if(!lissue){
+      const lt=[];
+      done.forEach(([ci,w])=>['host','switch','storage'].forEach(f=>{ if(!w[f]) return; const t=state.cis.find(k=>k.name===w[f]); if(!t){ unres++; return; }
+        const old=LIVE.rels.filter(q=>q.kind==='ci'&&q.a===ci.id&&q.fld===f); if(old.some(q=>q.b===t.id)) return;
+        lt.push(async()=>{ for(const q of old){ await wiClose(q.id); LIVE.rels.splice(LIVE.rels.indexOf(q),1); } const id=await wiCreateRel({from:ci,to:t,relation:WI_REL[f]}); LIVE.rels.push({id,kind:'ci',a:ci.id,b:t.id,fld:f}); ci[f]=t.name; if(f==='host'&&ci.type==='Server') ci.kind='VM'; nl++; }); }));
+      errs=errs.concat(await wiPool(lt,4,prog));
+    } else skipped=1;
+    const t=new Date(); state.importLog.unshift({when:fd(TODAY_S)+' '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),text:nn+' new, '+nc+' updated, '+nl+' links, '+errs.length+' failed (work items)'});
+    ui.imp.res=analyze(ui.imp.csv); WRITING=false; render();
+    toast('Work items: '+nn+' created, '+nc+' updated, '+nl+' links.'+(skipped?' Links skipped: '+lissue+'.':'')+(unres?' '+unres+' link target(s) not found.':'')+(errs.length?' '+errs.length+' failed: '+errs[0]:''));
+  });
+};
+/* convert the data stored in IT ATLAS into work items (settings page) */
+function wiDesired(){
+  const byName=new Map(state.cis.map(c=>[c.name,c])), out=[];
+  state.cis.forEach(c=>['host','switch','storage'].forEach(f=>{ const t=c[f]&&byName.get(c[f]); if(t) out.push({kind:'ci',a:c,b:t,fld:f}); }));
+  state.apps.forEach(a=>a.comps.forEach(cp=>['prod','dr'].forEach(env=>(cp.items[env]||[]).forEach(n=>{ const t=byName.get(n); if(t) out.push({kind:'app',a,b:t,tier:cp.tier,env}); }))));
+  return out;
+}
+async function wiConvPlan(){
+  const cfg=wiCfg(), ex=await wiLoad(cfg), lc=s=>String(s||'').toLowerCase();
+  const wiOf=new Map(), newCis=[], newApps=[];
+  state.cis.forEach(c=>{ const e=ex.cis.find(x=>(c.serial&&x.serial&&x.serial===c.serial)||lc(x.name)===lc(c.name)); if(e) wiOf.set(c,e.wi); else newCis.push(c); });
+  state.apps.forEach(a=>{ const e=ex.apps.find(x=>lc(x.name)===lc(a.name)); if(e) wiOf.set(a,e.wi); else newApps.push(a); });
+  const exKey=new Set(ex.rels.map(r=>r.kind==='ci'?'c|'+r.a+'|'+r.b+'|'+r.fld:'a|'+r.a+'|'+r.b+'|'+r.tier+'|'+r.env));
+  const links=wiDesired().filter(l=>{ const a=wiOf.get(l.a), b=wiOf.get(l.b); if(!a||!b) return true; const k=l.kind==='ci'?'c|WI-'+a+'|WI-'+b+'|'+l.fld:'a|WI-'+a+'|WI-'+b+'|'+l.tier+'|'+l.env; return !exKey.has(k); });
+  return {wiOf,newCis,newApps,links,existing:wiOf.size,totalLinks:wiDesired().length};
+}
+async function wiConvRun(plan,say){
+  const errs=[], wiOf=plan.wiOf; let made=0,lk=0;
+  const t1=[...plan.newCis.map(c=>async()=>{ const id=await wiCreate('ci',c.name,{type:c.type,ip:c.ip,serial:c.serial,os:c.os,model:c.model,lastSeen:c.lastSeen}); wiOf.set(c,id); made++; }),
+    ...plan.newApps.map(a=>async()=>{ const id=await wiCreate('app',a.name,{service:a.service,code:a.code,tier:a.tier,crit:a.crit,owner:a.owner,dataClass:a.dataClass,rto:a.rto,attested:/^\d{4}-\d{2}-\d{2}$/.test(a.attested||'')?a.attested:''}); wiOf.set(a,id); made++; })];
+  errs.push(...await wiPool(t1,4,(d,t)=>say('Creating items '+d+' of '+t+'…')));
+  const t2=plan.links.filter(l=>wiOf.get(l.a)&&wiOf.get(l.b)).map(l=>async()=>{ await wiCreateRel({from:{name:l.a.name,wi:wiOf.get(l.a)},to:{name:l.b.name,wi:wiOf.get(l.b)},relation:l.kind==='ci'?WI_REL[l.fld]:'Runs on',tier:l.tier,env:l.env}); lk++; });
+  errs.push(...await wiPool(t2,4,(d,t)=>say('Creating links '+d+' of '+t+'…')));
+  return {made,lk,errs,skippedLinks:plan.links.length-t2.length};
+}
+let WCP=null;
+Object.assign(acts,{
+  'wi-conv-plan':async()=>{ const o=$('#wi-conv-out'); const say=h=>{ const e=$('#wi-conv-out'); if(e) e.innerHTML=h; }; WCP=null;
+    const c=wiCfg(); if(state.demo||!(state.cis.length+state.apps.length)){ say('There is no stored data to convert.'); return; }
+    if(!c.project||!c.types.app||!c.types.ci){ say('Choose the project and the Application CI and Infrastructure CI types first.'); return; }
+    const wi=wiWriteIssue(); if(wi){ say('Not ready: '+esc(wi)+'.'); return; }
+    say('Reading existing work items…');
+    try{ const p=await wiConvPlan(); WCP=p; say('Will create <b>'+p.newCis.length+'</b> infrastructure CIs, <b>'+p.newApps.length+'</b> applications and <b>'+p.links.length+'</b> relationship items. <b>'+p.existing+'</b> items already exist and are skipped (matched on serial number or title).'+(p.newCis.length+p.newApps.length+p.links.length?' <div class="gap" style="margin-top:8px"><button class="btn primary" data-act="wi-conv-run">Convert now</button></div>':' Nothing to do.')); }
+    catch(e){ say('<span style="color:var(--crit)">'+esc(wiErr(e))+'</span>'); } },
+  'wi-conv-run':async()=>{ if(!WCP||WRITING) return; WRITING=true; const say=h=>{ const e=$('#wi-conv-out'); if(e) e.innerHTML=h; };
+    try{ const r=await wiConvRun(WCP,say); say('Created <b>'+r.made+'</b> items and <b>'+r.lk+'</b> links.'+(r.skippedLinks?' '+r.skippedLinks+' link(s) skipped because an end could not be created.':'')+(r.errs.length?' <span style="color:var(--crit)">'+r.errs.length+' failed. First error: '+esc(r.errs[0])+'</span> Run Convert again to retry only what is missing.':' Now turn on Use work items above.'));
+    }catch(e){ say('<span style="color:var(--crit)">'+esc(wiErr(e))+'</span>'); }
+    WCP=null; WRITING=false; }
+});
+
 /* ---------- boot ---------- */
 function boot(d){
   let bad=d?validateState(d):'';
@@ -1874,7 +1958,7 @@ function boot(d){
   ui.app=(state.apps[0]||{}).id||'';
   Store.last=JSON.stringify(state);
   window.addEventListener('hashchange',render);
-  if(!PAGE&&window.VSS&&d&&!bad&&wiCfg().enabled) WILOAD=true;
+  if((!PAGE||PAGE==='import')&&window.VSS&&d&&!bad&&wiCfg().enabled) WILOAD=true;
   render();
   if(WILOAD) wiBoot();
   if(!d&&!Store.blocked) Store.touch();
