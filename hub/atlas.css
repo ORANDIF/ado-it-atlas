@@ -788,3 +788,6 @@ body.hosted .railbrand{display:flex}
 .nm-ed small{color:var(--muted)}
 .nm-fl{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:8px}
 .nm-add{display:flex;flex-direction:column;gap:6px}
+
+.demobox.wibox{background:var(--accent-soft);border-color:var(--line);color:var(--ink)}
+.setcard table.alist{width:100%;table-layout:fixed}.setcard table.alist td,.setcard table.alist th{white-space:normal;word-break:break-word;vertical-align:top}

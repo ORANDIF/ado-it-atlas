@@ -164,7 +164,7 @@ const Store={COLL:'it-atlas',DOC:'state',svc:null,timer:null,last:'',blocked:fal
   touch(){ if(!state||Store.blocked) return; clearTimeout(Store.timer); Store.timer=setTimeout(Store.flush,700); },
   flush(){
     if(!state||Store.blocked) return; clearTimeout(Store.timer);
-    const json=JSON.stringify(state); if(json===Store.last) return; Store.last=json;
+    const json=JSON.stringify(LIVE?Object.assign({},state,LIVE.keep):state); if(json===Store.last) return; Store.last=json;
     if(Store.svc){
       Store.svc.setDocument(Store.COLL,{id:Store.DOC,state:JSON.parse(json),__etag:-1}).then(()=>Store.status('Saved'),err=>{ Store.last=''; Store.status('Save failed'); toast('Could not save: '+((err&&err.message)||'unknown error')); });
     } else { try{ localStorage.setItem('it-atlas-state',json); Store.status('Saved'); }catch(e){ Store.status('Save failed'); } }
@@ -223,8 +223,9 @@ function applyTheme(hex){ const c=[1,3,5].map(i=>parseInt(hex.substr(i,2),16)), 
   st.setProperty('--accent',hex); st.setProperty('--accent-soft','rgb('+c.map(v=>mx(v,255,.9)).join(',')+')'); st.setProperty('--accent-ink',ink); st.setProperty('--bar',hex); st.setProperty('--bar-ink',ink); }
 function applyBrand(){ const b=brand(); applyTheme(b.theme); $$('#brand,#brand2').forEach(el=>{ el.innerHTML=brandInner(b); }); document.title=b.name; Store.touch(); $$('.bn').forEach(x=>x.textContent=b.name); const pv=$('#brand-prev'); if(pv) pv.innerHTML=brandInner(b); }
 function viewSettings(){
-  const b=brand(), tab=ui.setTab==='data'?'data':ui.setTab==='access'?'access':'brand';
-  const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['access','Access'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+  const b=brand(), tab=ui.setTab==='data'?'data':ui.setTab==='access'?'access':ui.setTab==='wi'?'wi':'brand';
+  const tabs='<div class="stabs" role="tablist">'+[['brand','Branding'],['access','Access'],['wi','Work items'],['data','Data and backup']].map(x=>'<button role="tab" aria-selected="'+(tab===x[0])+'" class="'+(tab===x[0]?'on':'')+'" data-act="set-tab" data-v="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>';
+  if(tab==='wi') return wiTab(tabs);
   if(tab==='access'){ const l=accessList(), u=window.VSS?me():null; return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Who can open IT ATLAS settings and Lansweeper import.</p>'+
     '<div class="setcard"><h2>Allowed people and teams</h2><p class="muted" style="margin:0 0 12px">These pages sit under Project settings, so project administrators already reach them. Add people or teams to limit access to those named below. Leave the list empty to allow everyone who can open Project settings.</p>'+
     (l.length?'<div class="list">'+l.map((x,i)=>'<div class="row"><span><span class="pill">'+(x.t==='t'?'Team':'Person')+'</span> <b>'+esc(x.n)+'</b>'+(x.t==='u'&&x.k!==x.n.toLowerCase()?' <span class="muted">'+esc(x.k)+'</span>':'')+'</span><button class="btn sm" data-act="acc-rm" data-v="'+i+'">Remove</button></div>').join('')+'</div>':'<div class="muted" style="margin:0 0 8px">No one is listed, so access is not limited.</div>')+
@@ -288,7 +289,7 @@ function rail(){
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
     `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('map','Service map','graph')}${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
-    `<h3>Maintain</h3>${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
+    wiBox()+`<h3>Maintain</h3>${item('appimport','Application import','upload')}${item('mapping','Mapping','link')}`+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
 const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
 Object.defineProperty(RLAB,'neuro',{get:()=>['Explore',nmName()],enumerable:true});
@@ -299,6 +300,9 @@ function render(){
   m.className=r==='map'?'mapmode':'ado'; if(r==='neuro') NM.anim=true; if(r!=='neuro') NM.fs=false; document.body.classList.toggle('nmfs',r==='neuro'&&NM.fs);
   if(PAGE&&accessState===null){ m.innerHTML='<p class="lead" style="margin-top:20px">Checking access…</p>'; checkAccess().then(()=>render()); return; }
   if(PAGE&&!accessState){ m.innerHTML='<div class="ptitle"><h1>No access</h1></div><p class="lead">You do not have access to this page. Ask a project administrator to add you (or your team) under IT ATLAS settings, Access.</p>'+(accessErr?'<p class="muted">Team membership could not be checked, so access was denied.</p>':''); return; }
+  if(!PAGE&&WILOAD){ m.className='ado'; m.innerHTML='<p class="lead" style="margin-top:20px">Loading work items…</p>'; return; }
+  if(PAGE==='import'&&wiCfg().enabled){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">Paused while IT ATLAS reads applications and CIs from work items. The import will create and update work items in a later version.</p>'; return; }
+  if(LIVE&&(r==='mapping'||r==='appimport')){ m.className='ado'; m.innerHTML=crumbHTML(r)+'<div class="ptitle"><h1>'+RLAB[r][1]+'</h1></div><p class="lead">'+WI_LOCK+'</p>'; return; }
   const noApps=!state.apps.length&&(r==='map'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
   m.innerHTML=(r==='map'||r==='applications'||PAGE?'':crumbHTML(r))+({map:viewMap,applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro})[r]();
@@ -1245,6 +1249,7 @@ function validateState(d){
   }
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
+    if(d.settings.wi!==undefined&&!wiValid(d.settings.wi)) return 'Invalid work item settings.';
     if(d.settings.mapName!==undefined&&(typeof d.settings.mapName!=='string'||d.settings.mapName.length>30)) return 'Invalid map screen name.';
     if(d.settings.access!==undefined&&(!Array.isArray(d.settings.access)||d.settings.access.length>50||!d.settings.access.every(x=>normAcc(x)))) return 'Invalid access list.';
     if(d.settings.theme!==undefined&&!THEME_RE.test(String(d.settings.theme))) return 'Invalid theme colour.';
@@ -1459,6 +1464,7 @@ const acts={
 };
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]'); if(!t) return;
+  if(LIVE&&WI_BLOCK.test(t.dataset.act)){ e.stopPropagation(); toast(WI_LOCK); return; }
   const fn=acts[t.dataset.act]; if(fn) fn(t,e);
 },true);
 document.addEventListener('keydown',e=>{
@@ -1495,7 +1501,7 @@ const nmName=()=>{ const n=state&&state.settings&&state.settings.mapName; return
 const nmCol=c=>c.type==='Server'?1:c.type==='Hypervisor'?2:3;
 const NM_COLS=['Applications','Servers','Hosts','Storage and network'];
 const nmTone=h=>h==='ok'?'ok':h==='eol'?'crit':h==='unk'?'mute':'warn';
-const nmCanEdit=()=>{ if(state.demo) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase())); };
+const nmCanEdit=()=>{ if(state.demo||LIVE) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase())); };
 function nmAppHealth(a){ const hs=appCIs(a).map(n=>health(state.cis.find(c=>c.name===n))); if(!hs.length) return 'unk'; if(hs.includes('eol')) return 'eol'; if(hs.includes('seen')||hs.includes('soon')) return 'soon'; return hs.includes('ok')?'ok':'unk'; }
 function nmGraph(){
   const nodes=new Map(), edges=[], em=new Map(), byName=new Map(state.cis.map(c=>[c.name,c]));
@@ -1617,7 +1623,7 @@ function nmDrawer(){
       '<h3>Add to an application</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+state.apps.slice(0,2000).map(a=>'<optgroup label="'+esc(a.name)+'">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(a.name+' · '+cp.name)+'</option>').join('')+'</optgroup>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input type="hidden" id="nm-m-ci" value="'+esc(c.name)+'"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
     else con='<h3>Depends on</h3>'+(L.out.map(l=>nmLi(l,l.e.rel)).join('')||'<p class="muted">Nothing recorded.</p>')+'<h3>Used by</h3>'+(L.inn.map(l=>nmLi(l,l.e.rel==='app'?nmLabel(l.e):l.e.rel)).join('')||'<p class="muted">Nothing depends on this item.</p>'); }
   const tabs='<div class="nm-tabs"><button class="'+(NM.tab==='d'?'on':'')+'" data-act="nm-tab" data-v="d">Details</button><button class="'+(NM.tab==='c'?'on':'')+'" data-act="nm-tab" data-v="c">Connections</button></div>';
-  const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
+  const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(LIVE?'Read-only: the data comes from work items.':state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
   d.innerHTML='<div class="nm-dh"><div>'+head+'</div><button class="btn nm-x" data-act="nm-close" aria-label="Close">×</button></div>'+tabs+(NM.tab==='d'?'<div class="nm-body">'+det+'</div>':'<div class="nm-body">'+con+foot+'</div>');
   d.hidden=false; d.scrollTop=0; document.body.classList.add('nm-open'); requestAnimationFrame(nmPaint);
 }
@@ -1650,6 +1656,152 @@ document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElemen
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&NM.fs&&route()==='neuro'&&$('#drawer').hidden&&!document.fullscreenElement){ NM.fs=false; nmRefresh(false); } });
 window.addEventListener('resize',()=>{ if(route()==='neuro') nmPaint(); });
 
+/* ---------- work items as the data source (read-only load) ---------- */
+const WI_TYPES=[['app','Application CI'],['ci','Infrastructure CI'],['rel','CI Relationship']];
+/* [key, label, accepted names (letters and digits only, lower case), hint] */
+const WI_FIELDS={
+  app:[['service','Business service',['businessservice','service']],['code','Application code',['applicationcode','appcode','applicationid','code']],['tier','Business tier',['businesstier','tier']],['crit','Criticality',['criticality','businesscriticality','crit']],['owner','Owner',['applicationowner','businessowner','owner']],['dataClass','Data classification',['dataclassification','dataclass']],['rto','RTO',['recoverytimeobjective','rto']],['attested','Last attested',['lastattested','attestationdate','attested']]],
+  ci:[['type','CI type',['citype','assettype','cikind','type','kind']],['ip','IP address',['ipaddress','ipaddr','ip']],['serial','Serial number',['serialnumber','serial','sn']],['os','Operating system',['operatingsystem','os']],['model','Model',['hardwaremodel','model']],['lastSeen','Last seen',['lastseen','lastseendate','lastdiscovered']]],
+  rel:[['from','From CI',['fromci','from','source']],['to','To CI',['toci','to','target']],['relation','Relation type',['relationtype','relation','linktype']],['tier','Tier',['apptier','tier']],['env','Environment',['environment','env']]]
+};
+const WI_REQ={app:[],ci:[],rel:['from','to']};
+const WI_GUIDE={
+  app:[['Business Service','Text','Groups applications, for example Customer Services'],['Application Code','Text','Short id, for example APP-0001'],['Business Tier','Text or picklist','Tier 1, Tier 2 ...'],['Criticality','Picklist: Critical, High, Medium, Low','Drives the attestation period'],['Application Owner','Text or identity','Person or team'],['Data Classification','Text or picklist','Public, Internal, Confidential ...'],['RTO','Text','For example 4 h'],['Last Attested','Date','Optional']],
+  ci:[['CI Type','Picklist: Server, Hypervisor, Switch, Load balancer, Firewall, Storage, Other','Decides which column of the map the CI appears in'],['IP Address','Text','Optional'],['Serial Number','Text','Optional here; the Lansweeper import will use it as the match key'],['Operating System','Text','Support status is worked out from this'],['Model','Text','Optional'],['Last Seen','Date','Optional. Falls back to the changed date']],
+  rel:[['From CI','Text (required)','The work item ID or the exact title of the application or CI that depends on the other'],['To CI','Text (required)','The ID or exact title of the server, host, storage or network device'],['Relation Type','Picklist: Runs on, Connected to, Stored on, Depends on','Applications to servers can use any value; CI to CI links use Runs on, Connected to or Stored on'],['Tier','Picklist: Client, Edge, Web tier, API tier, Application tier, Middleware, Database','Application links only'],['Environment','Picklist: Prod, DR','Application links only. Blank means Prod']]
+};
+let LIVE=null, WIERR='', WILOAD=false, WS={projects:null,types:null,fields:{},init:false,err:'',out:''};
+const wiNorm=s=>String(s==null?'':s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const wiVal=v=>v==null?'':typeof v==='object'?String(v.displayName||v.uniqueName||''):String(v);
+const REFN=/^[A-Za-z0-9_.]{1,120}$/;
+function wiCfg(){
+  const w=(state&&state.settings&&state.settings.wi)||{}, o={enabled:w.enabled===true,project:typeof w.project==='string'?w.project:'',types:{app:'',ci:'',rel:''},map:{app:{},ci:{},rel:{}}};
+  WI_TYPES.forEach(([g])=>{ if(w.types&&typeof w.types[g]==='string') o.types[g]=w.types[g]; const m=w.map&&w.map[g]; if(m&&typeof m==='object') WI_FIELDS[g].forEach(([k])=>{ if(typeof m[k]==='string'&&REFN.test(m[k])) o.map[g][k]=m[k]; }); });
+  return o;
+}
+function wiSet(mut){ const c=wiCfg(); mut(c); state.settings=Object.assign(brand(),{wi:c}); Store.touch(); }
+function wiValid(w){
+  if(!w||typeof w!=='object'||Array.isArray(w)) return false; const s=v=>typeof v==='string'&&v.length<=200;
+  if(w.enabled!==undefined&&typeof w.enabled!=='boolean') return false; if(w.project!==undefined&&!s(w.project)) return false;
+  if(w.types!==undefined){ if(!w.types||typeof w.types!=='object') return false; for(const k of Object.keys(w.types)) if(!['app','ci','rel'].includes(k)||!s(w.types[k])) return false; }
+  if(w.map!==undefined){ if(!w.map||typeof w.map!=='object') return false; for(const g of Object.keys(w.map)){ const m=w.map[g]; if(!['app','ci','rel'].includes(g)||!m||typeof m!=='object') return false; for(const k of Object.keys(m)) if(!/^[A-Za-z0-9_]{1,40}$/.test(k)||typeof m[k]!=='string'||!REFN.test(m[k])) return false; } }
+  return true;
+}
+function wiDetect(group,fields){
+  const out={}; WI_FIELDS[group].forEach(([k,l,al])=>{ for(const a of al){ const f=fields.find(x=>wiNorm(x.name)===a||wiNorm(String(x.referenceName).split('.').pop())===a); if(f){ out[k]=f.referenceName; break; } } }); return out;
+}
+const wiType=s=>{ const n=wiNorm(s); const hit=CI_TYPES.find(t=>wiNorm(t)===n); if(hit) return hit; if(!n||/server|vm|virtual|physical|machine/.test(n)) return 'Server'; if(/hyper|esx|vmhost|host/.test(n)) return 'Hypervisor'; if(/balanc|^f5|^lb/.test(n)) return 'Load balancer'; if(/firewall|^fw/.test(n)) return 'Firewall'; if(/switch|router|network/.test(n)) return 'Switch'; if(/storage|san|nas|array/.test(n)) return 'Storage'; return 'Other'; };
+const wiCrit=s=>{ const v=String(s||'').trim().toLowerCase(), hit=['Critical','High','Medium','Low'].find(x=>x.toLowerCase()===v); return hit||({'1':'Critical','2':'High','3':'Medium','4':'Low'})[v.charAt(0)]||'Medium'; };
+const wiTier=s=>{ const n=wiNorm(s); if(!n) return 'app'; const hit=TIERS.find(k=>k===n||wiNorm(TL[k])===n||wiNorm(TL[k]).startsWith(n)); return hit||({database:'db',data:'db',middleware:'mw',application:'app',frontend:'web',loadbalancer:'edge',client:'client',clients:'client'})[n]||'app'; };
+const wiIso=s=>{ const v=String(s||'').trim().slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:(toIso(String(s||'').trim())||''); };
+async function wiLoad(cfg){
+  if(!cfg.project||!cfg.types.app||!cfg.types.ci) throw new Error('Choose a project and at least the Application CI and Infrastructure CI types.');
+  const q=s=>String(s).replace(/'/g,"''"), P=encodeURIComponent(cfg.project), stats={truncated:false};
+  const run=async g=>{
+    const type=cfg.types[g]; if(!type) return [];
+    const r=await api(P+'/_apis/wit/wiql?api-version=6.0&$top=20000',{method:'POST',body:JSON.stringify({query:"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '"+q(cfg.project)+"' AND [System.WorkItemType] = '"+q(type)+"' ORDER BY [System.Id]"})});
+    const ids=(r.workItems||[]).map(w=>w.id); if(ids.length>=20000) stats.truncated=true;
+    const refs=[...new Set(['System.Title','System.State','System.ChangedDate',...Object.values(cfg.map[g]||{})])], chunks=[]; for(let i=0;i<ids.length;i+=200) chunks.push(ids.slice(i,i+200));
+    const items=[]; let n=0;
+    await Promise.all(Array.from({length:4},async()=>{ while(n<chunks.length){ const c=chunks[n++]; const b=await api('_apis/wit/workitemsbatch?api-version=6.0',{method:'POST',body:JSON.stringify({ids:c,fields:refs,errorPolicy:'Omit'})}); (b.value||[]).forEach(w=>items.push(w)); } }));
+    return items.sort((a,b)=>a.id-b.id);
+  };
+  const [A,C,R]=await Promise.all([run('app'),run('ci'),run('rel')]);
+  const live=w=>!/^(removed|closed|retired)$/i.test(String((w.fields||{})['System.State']||'')), mv=(g,w,k)=>{ const ref=cfg.map[g][k]; return ref?wiVal((w.fields||{})[ref]).trim():''; };
+  const title=w=>String((w.fields||{})['System.Title']||'').trim().slice(0,200);
+  const usedC=new Set(), usedA=new Set(), uniq=(set,n,id)=>{ let x=n||('Item '+id); if(set.has(x.toLowerCase())) x+=' (#'+id+')'; set.add(x.toLowerCase()); return x; };
+  const cis=C.filter(live).map(w=>({id:'WI-'+w.id,type:wiType(mv('ci',w,'type')),name:uniq(usedC,title(w),w.id),ip:mv('ci',w,'ip'),serial:mv('ci',w,'serial'),os:mv('ci',w,'os'),model:mv('ci',w,'model'),kind:'',host:'',switch:'',storage:'',lastSeen:wiIso(mv('ci',w,'lastSeen'))||wiIso((w.fields||{})['System.ChangedDate'])||TODAY_S,missing:false,wi:w.id}));
+  const apps=A.filter(live).map(w=>({id:'WI-'+w.id,service:mv('app',w,'service')||'Other',name:uniq(usedA,title(w),w.id),code:mv('app',w,'code'),tier:mv('app',w,'tier'),crit:wiCrit(mv('app',w,'crit')),owner:mv('app',w,'owner'),dataClass:mv('app',w,'dataClass'),rto:mv('app',w,'rto'),state:'Discovered',attested:wiIso(mv('app',w,'attested')),changes:{},custom:{},comps:[],flows:[],wi:w.id}));
+  const byId=new Map(), cName=new Map(), aName=new Map();
+  cis.forEach(c=>{ byId.set(String(c.wi),{ci:c}); cName.set(c.name.toLowerCase(),{ci:c}); }); apps.forEach(a=>{ byId.set(String(a.wi),{app:a}); aName.set(a.name.toLowerCase(),{app:a}); });
+  const find=s=>{ s=String(s||'').trim(); if(/^#?\d+$/.test(s)){ const r=byId.get(s.replace('#','')); if(r) return r; } const k=s.toLowerCase(); return cName.get(k)||aName.get(k)||null; };
+  let links=0, skipped=0; const unresolved=[];
+  R.filter(live).forEach(w=>{
+    const f=find(mv('rel',w,'from')), t=find(mv('rel',w,'to'));
+    if(!f||!t){ unresolved.push('#'+w.id); return; }
+    if(f.app&&t.ci){ const tier=wiTier(mv('rel',w,'tier')), env=/dr/i.test(mv('rel',w,'env'))?'dr':'prod'; let cp=f.app.comps.find(c=>c.tier===tier); if(!cp){ cp={id:tier,tier,name:TL[tier],tech:'',port:'',items:{prod:[],dr:[]}}; f.app.comps.push(cp); } if(!cp.items[env].includes(t.ci.name)) cp.items[env].push(t.ci.name); links++; }
+    else if(f.ci&&t.ci){ const rel=wiNorm(mv('rel',w,'relation')), fld=rel==='runson'?'host':rel==='connectedto'?'switch':rel==='storedon'?'storage':''; if(fld){ f.ci[fld]=t.ci.name; links++; } else skipped++; }
+    else skipped++;
+  });
+  apps.forEach(a=>a.comps.sort((x,y)=>TIERS.indexOf(x.tier)-TIERS.indexOf(y.tier)));
+  cis.forEach(c=>{ if(c.type==='Server') c.kind=c.host?'VM':'Physical'; });
+  return {cis,apps,stats:Object.assign(stats,{apps:apps.length,cis:cis.length,rels:R.filter(live).length,links,skipped,unresolved})};
+}
+async function wiBoot(){
+  WIERR='';
+  try{
+    const r=await wiLoad(wiCfg()), keep=LIVE?LIVE.keep:{cis:state.cis,apps:state.apps,nextId:state.nextId,importLog:state.importLog,demo:state.demo,stash:state.stash};
+    LIVE={keep,stats:r.stats}; state.cis=r.cis; state.apps=r.apps; state.demo=false; delete state.stash; ui.app=(state.apps[0]||{}).id||'';
+  }catch(e){ if(LIVE){ state.cis=LIVE.keep.cis; state.apps=LIVE.keep.apps; state.demo=LIVE.keep.demo; if(LIVE.keep.stash) state.stash=LIVE.keep.stash; LIVE=null; } WIERR=String((e&&e.message)||e).slice(0,160); }
+  WILOAD=false; render();
+}
+function wiBox(){
+  if(WIERR) return '<div class="demobox">Could not load work items ('+esc(WIERR)+'). Showing the saved data instead.<button class="btn" data-act="wi-reload">Try again</button></div>';
+  if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs, <b>'+s.links+'</b> links. Read-only for now.<button class="btn" data-act="wi-reload">Reload</button></div>'; }
+  return '';
+}
+const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|imp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|nm-save|nm-unmap|nm-map|nm-edit|edit-map|inv-unm)$/;
+const WI_LOCK='Read-only while IT ATLAS reads from work items. Change the work item, then reload.';
+/* settings tab */
+async function wiProjects(){ const r=await api('_apis/projects?$top=500&api-version=6.0'); WS.projects=(r.value||[]).map(p=>p.name).sort((a,b)=>a.localeCompare(b)); }
+async function wiTypeList(project){ const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes?api-version=6.0'); WS.types=(r.value||[]).filter(x=>!x.isDisabled).map(x=>x.name).sort((a,b)=>a.localeCompare(b));
+  const c=wiCfg(), pick=(g,re)=>{ if(!c.types[g]){ const hit=WS.types.find(n=>re.test(n)); if(hit) c.types[g]=hit; } }; pick('app',/application/i); pick('ci',/infrastructure/i); pick('rel',/relationship/i);
+  wiSet(x=>{ x.types=c.types; }); }
+async function wiFieldList(g,redetect){ const c=wiCfg(), type=c.types[g]; if(!type){ delete WS.fields[g]; return; }
+  const r=await api(encodeURIComponent(c.project)+'/_apis/wit/workitemtypes/'+encodeURIComponent(type)+'/fields?api-version=6.0');
+  const list=(r.value||[]).filter(f=>f&&REFN.test(f.referenceName||'')).map(f=>({referenceName:f.referenceName,name:String(f.name||f.referenceName)})).sort((a,b)=>a.name.localeCompare(b.name)); WS.fields[g]=list;
+  const det=wiDetect(g,list); wiSet(x=>{ const m=redetect?{}:x.map[g]; Object.keys(m).forEach(k=>{ if(!list.some(f=>f.referenceName===m[k])) delete m[k]; }); Object.keys(det).forEach(k=>{ if(!m[k]) m[k]=det[k]; }); x.map[g]=m; }); }
+function wiRerender(){ if(route()==='settings'&&ui.setTab==='wi') render(); }
+async function wiInit(){
+  try{ await wiProjects(); const c=wiCfg(), cur=ctx()&&ctx().project&&ctx().project.name;
+    if(!c.project&&cur&&WS.projects.includes(cur)) wiSet(x=>{ x.project=cur; });
+    const p=wiCfg().project; if(p){ await wiTypeList(p); for(const [g] of WI_TYPES) await wiFieldList(g,false); } }
+  catch(e){ WS.err='Could not read from Azure DevOps ('+String((e&&e.message)||e).slice(0,100)+').'; }
+  wiRerender();
+}
+function wiTab(tabs){
+  const c=wiCfg(); if(window.VSS&&!WS.init){ WS.init=true; setTimeout(wiInit,0); }
+  const sel=(list,cur,ph,attr)=>'<select class="inp" '+attr+'><option value="">'+ph+'</option>'+list.map(x=>'<option value="'+esc(x)+'"'+(x===cur?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
+  const projs=(WS.projects||[]).slice(); if(c.project&&!projs.includes(c.project)) projs.unshift(c.project);
+  const types=(WS.types||[]).slice(); WI_TYPES.forEach(([g])=>{ if(c.types[g]&&!types.includes(c.types[g])) types.push(c.types[g]); });
+  const typeRows=WI_TYPES.map(([g,l])=>'<div class="setrow"><label for="wi-t-'+g+'">'+l+'</label><div>'+sel(types,c.types[g],g==='rel'?'None (links not loaded)':'Choose a work item type','id="wi-t-'+g+'" data-g="'+g+'"')+'</div></div>').join('');
+  const fieldCard=WI_TYPES.map(([g,l])=>{
+    if(!c.types[g]) return '';
+    const fl=WS.fields[g];
+    const rows=WI_FIELDS[g].map(([k,label])=>{ const cur=c.map[g][k]||'', opts=(fl||[]).map(f=>'<option value="'+esc(f.referenceName)+'"'+(f.referenceName===cur?' selected':'')+'>'+esc(f.name)+' ('+esc(f.referenceName)+')</option>').join('');
+      return '<tr><td>'+esc(label)+(WI_REQ[g].includes(k)?' <span class="muted">(required)</span>':'')+'</td><td><select class="inp wi-f" data-g="'+g+'" data-k="'+k+'"><option value="">Not mapped</option>'+opts+(cur&&!(fl||[]).some(f=>f.referenceName===cur)?'<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not found)</option>':'')+'</select></td></tr>'; }).join('');
+    return '<h3 style="margin:14px 0 6px;font-size:14px">'+l+' <span class="muted" style="font-weight:400">· '+esc(c.types[g])+'</span></h3>'+(fl?'':'<p class="muted">Loading fields…</p>')+'<table class="alist compact"><tbody><tr><td>Name</td><td class="muted">Always the work item title</td></tr>'+rows+'</tbody></table>';
+  }).join('');
+  const guide=WI_TYPES.map(([g,l])=>'<h3 style="margin:14px 0 6px;font-size:14px">'+l+'</h3><table class="alist compact"><thead><tr><th>Field to add</th><th>Type</th><th>Notes</th></tr></thead><tbody>'+WI_GUIDE[g].map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="muted">'+esc(r[2])+'</td></tr>').join('')+'</tbody></table>').join('');
+  return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Read applications, CIs and links from Azure DevOps work items instead of the data stored in IT ATLAS. Read-only in this version. Changes save automatically.</p>'+
+   '<div class="setcard"><h2>Source</h2>'+
+   '<div class="setrow"><label for="wi-on">Use work items</label><div><label><input type="checkbox" id="wi-on" '+(c.enabled?'checked':'')+'> Load applications, CIs and links from work items</label><div class="muted hlp">Applies the next time IT ATLAS is opened or reloaded. Turning it off brings back the data stored in IT ATLAS, which is never changed while this is on.</div></div></div>'+
+   (window.VSS?'':'<p class="muted">Open this page inside Azure DevOps to pick a project and work item types.</p>')+
+   '<div class="setrow"><label for="wi-proj">Project</label><div>'+sel(projs,c.project,'Choose the project that holds your CIs','id="wi-proj"')+'</div></div>'+typeRows+
+   (WS.err?'<p style="color:var(--crit);margin:8px 0 0">'+esc(WS.err)+'</p>':'')+
+   '<div class="gap" style="margin-top:12px"><button class="btn" data-act="wi-test">Test load</button><button class="btn" data-act="wi-redetect">Re-detect fields</button></div><div id="wi-out" class="muted" style="margin-top:10px">'+WS.out+'</div></div>'+
+   (fieldCard?'<div class="setcard" style="margin-top:18px"><h2>Fields</h2><p class="muted" style="margin:0 0 6px">ATLAS matched fields by name. Change a match here, or choose Not mapped to skip it.</p>'+fieldCard+'</div>':'')+
+   '<div class="setcard" style="margin-top:18px"><h2>Setup guide</h2><p class="muted" style="margin:0 0 6px">One-time setup by a collection administrator, in Collection settings, Process: make a copy of your process (inherit from Agile or Basic), add the three work item types below with these fields, and make sure the CMDB project uses that process. Use the state Closed or Removed to retire an item. Closed, Removed and Retired items are not loaded.</p>'+guide+'</div>';
+}
+Object.assign(acts,{
+  'wi-reload':()=>{ WILOAD=true; render(); wiBoot(); },
+  'wi-redetect':async()=>{ try{ for(const [g] of WI_TYPES) await wiFieldList(g,true); }catch(e){ WS.err='Could not read fields ('+String((e&&e.message)||e).slice(0,100)+').'; } wiRerender(); },
+  'wi-test':async()=>{ const o=$('#wi-out'); if(o) o.textContent='Loading…';
+    try{ const r=await wiLoad(wiCfg()), s=r.stats;
+      WS.out='Read <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs and <b>'+s.links+'</b> links ('+s.rels+' relationship items).'+(s.skipped?' '+s.skipped+' ignored (a relation type other than Runs on, Connected to or Stored on between CIs).':'')+(s.unresolved.length?' <span style="color:var(--warn)">'+s.unresolved.length+' relationship item(s) could not be matched to a CI or application (first: '+esc(s.unresolved.slice(0,5).join(', '))+'). Check the From CI and To CI values.</span>':'')+(s.truncated?' <span style="color:var(--warn)">Only the first 20,000 items of a type are read.</span>':''); }
+    catch(e){ WS.out='<span style="color:var(--crit)">'+esc(String((e&&e.message)||e).slice(0,200))+'</span>'; }
+    const o2=$('#wi-out'); if(o2) o2.innerHTML=WS.out; }
+});
+document.addEventListener('change',async e=>{
+  const t=e.target; if(!t||!(t.id&&t.id.indexOf('wi-')===0||t.classList&&t.classList.contains('wi-f'))) return;
+  try{
+    if(t.id==='wi-on'){ wiSet(c=>{ c.enabled=t.checked; }); toast(t.checked?'Saved. Reload IT ATLAS to load from work items.':'Saved. IT ATLAS will use its stored data.'); }
+    else if(t.id==='wi-proj'){ wiSet(c=>{ c.project=t.value; c.types={app:'',ci:'',rel:''}; c.map={app:{},ci:{},rel:{}}; }); WS.types=null; WS.fields={}; WS.err=''; if(t.value){ await wiTypeList(t.value); for(const [g] of WI_TYPES) await wiFieldList(g,false); } wiRerender(); }
+    else if(t.id.indexOf('wi-t-')===0){ const g=t.dataset.g; wiSet(c=>{ c.types[g]=t.value; c.map[g]={}; }); WS.err=''; delete WS.fields[g]; wiRerender(); await wiFieldList(g,false); wiRerender(); }
+    else if(t.classList.contains('wi-f')){ const g=t.dataset.g, k=t.dataset.k; wiSet(c=>{ if(t.value&&REFN.test(t.value)) c.map[g][k]=t.value; else delete c.map[g][k]; }); }
+  }catch(err){ WS.err='Could not read from Azure DevOps ('+String((err&&err.message)||err).slice(0,100)+').'; wiRerender(); }
+});
+
 /* ---------- boot ---------- */
 function boot(d){
   let bad=d?validateState(d):'';
@@ -1659,7 +1811,9 @@ function boot(d){
   ui.app=(state.apps[0]||{}).id||'';
   Store.last=JSON.stringify(state);
   window.addEventListener('hashchange',render);
+  if(!PAGE&&window.VSS&&d&&!bad&&wiCfg().enabled) WILOAD=true;
   render();
+  if(WILOAD) wiBoot();
   if(!d&&!Store.blocked) Store.touch();
 }
 Store.init(boot);
