@@ -55,7 +55,7 @@ const FDEFS=[
  {id:'ver',label:'Application version',m:[/^application version$/i]},
  {id:'dev',label:'Development type (third-party or in-house)',m:[/^application development type$/i,/development type/i],req:1},
  {id:'vendor',label:'Application vendor',m:[/^application vendor$/i,/^vendor$/i]},
- {id:'unit',label:'Business unit',m:[/^business unit$/i,/^department$/i,/^division$/i,/line of business/i]},
+ {id:'unit',label:'IT Domain',m:[/^it domain$/i,/^business unit$/i,/^department$/i,/^division$/i,/line of business/i]},
  {id:'owner',label:'Application owner',m:[/^application owner$/i]},
  {id:'bowner',label:'Business owner',m:[/^business owner$/i]},
  {id:'sg',label:'Support group',m:[/^support group$/i]},
@@ -144,7 +144,7 @@ async function loadApps(settings){
       ra:nRA(val(x,'ra')),raExp:dt(val(x,'raExp')),infra:yes(txt(val(x,'infra'))),infraNote:g('infraNote'),opex:num(val(x,'opex')),recert:dt(val(x,'recert')),
       code:g('code'),env:g('env'),ver:g('ver'),bowner:g('bowner'),sg:g('sg'),l2:g('l2'),l3:g('l3'),cov:g('cov'),just:g('just'),life:g('life'),
       trl:g('trl'),rt:g('rt'),das:g('das'),rf:g('rf'),rs:g('rs'),desc:g('desc'),stack:g('stack'),
-      deps:[],used:[],_rel:x.relations||[]};
+      deps:[],used:[],raw:x.fields||{},_rel:x.relations||[]};
   });
   BYID=Object.create(null);APPS.forEach(a=>{BYID[a.id]=a});
   /* "A's Predecessor = B" means A depends on B. Azure DevOps stores the matching Successor link on B. */
