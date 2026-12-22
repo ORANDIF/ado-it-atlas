@@ -797,3 +797,12 @@ body.hosted .railbrand{display:flex}
 .nm-in.tier .nm-col{width:208px}
 .nm-n.comp{background:var(--accent-soft);border-color:var(--accent);margin-bottom:2px}
 .nm-n.kid{margin-left:10px;width:calc(100% - 10px)}
+
+.dash-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0 20px}
+.dk{display:flex;flex-direction:column;gap:2px;padding:14px 16px;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;text-decoration:none;color:var(--ink)}
+.dk b{font-size:26px;font-weight:600;line-height:1.1}.dk span{font-size:13px}.dk small{color:var(--muted);font-size:12px}
+.dk.crit{border-left-color:var(--crit)}.dk.warn{border-left-color:var(--warn)}.dk.ok{border-left-color:var(--ok)}
+.dk:hover,.dk:focus-visible{border-color:var(--accent)}
+.dash-t{width:100%;border-collapse:collapse;font-size:14px}.dash-t th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;padding:6px 10px}
+.dash-t td{padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}.dash-t .r{text-align:right}
+.dash-t tr[data-act]{cursor:pointer}.dash-t tr[data-act]:hover{background:var(--accent-soft)}

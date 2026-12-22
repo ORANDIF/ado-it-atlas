@@ -139,6 +139,7 @@ function seed(){
       C('db','db','Reporting database','SQL Server 2012','1433',['BRN-DB-07'],[])],
      flows:[F('sv','db','TDS 1433')]}
   ];
+  const U=(a,l)=>{ const x=apps.find(y=>y.id===a); if(x) x.uses=l; }; U('web',['pay','los']); U('los',['pay']); U('brn',['los']);
   return {cis,apps,nextId:n,importLog:[{when:'12/12/2026 06:00',text:'Initial load: 40 CIs from Lansweeper export (40 new)'}]};
 }
 
@@ -265,8 +266,9 @@ function setLogo(file){
 /* ---------- routing and shell ---------- */
 /* Settings and Lansweeper import live in Project settings (their own hub pages, data-page on <html>); the main hub shows everything else */
 const PAGE=document.documentElement.dataset.page||'';
-const ROUTES=PAGE?[PAGE]:['neuro','applications','inventory'];
-const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'neuro'; };
+const ROUTES=PAGE?[PAGE]:['dash','neuro','applications','inventory'];
+const scopeApps=()=>!!(state&&state.settings&&state.settings.scope==='apps');
+const route=()=>{ if(PAGE) return PAGE; const h=location.hash.slice(1); return ROUTES.includes(h)?h:'dash'; };
 const me=()=>{ try{ const u=window.VSS&&VSS.getWebContext&&VSS.getWebContext().user; return u?[u.email,u.uniqueName].filter(x=>typeof x==='string'&&x).map(x=>x.toLowerCase()):null; }catch(e){ return null; } };
 const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:x.toLowerCase().slice(0,120)}; } if(x&&typeof x==='object'&&(x.t==='u'||x.t==='t')&&typeof x.n==='string'&&x.n&&typeof x.k==='string'&&x.k) return {t:x.t,n:x.n.slice(0,120),k:x.k.slice(0,120)}; return null; };
 const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.map(normAcc).filter(Boolean):[]; };
@@ -289,10 +291,10 @@ function rail(){
   const r=route(); setTimeout(applyBrand,0);
   const item=(id,label,ic,n)=>`<a href="#${id}" ${r===id?'aria-current="page"':''}>${ico(ic,19)}<span>${label}</span>${n!==undefined?`<span class="n">${n}</span>`:''}</a>`;
   $('#rail').innerHTML=
-    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${item('inventory','CI inventory','server',state.cis.length)}`+
+    `<div class="brand railbrand" id="brand2"></div><h3>Explore</h3>${item('dash','Dashboard','grid')}${item('neuro','<span class="nm-navlab">'+esc(nmName())+'</span>','hyper')}${item('applications','Applications','grid',state.apps.length)}${scopeApps()?'':item('inventory','CI inventory','server',state.cis.length)}`+
     wiBox()+(state.demo?'<div class="demobox">You are looking at <b>sample data</b>.<button class="btn" data-act="demo-clear">'+(state.stash?'Hide sample data':'Clear sample data')+'</button></div>':'');
 }
-const RLAB={inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
+const RLAB={dash:['Explore','Dashboard'],inventory:['Explore','CI inventory'],appimport:['Maintain','Application import'],import:['Maintain','Lansweeper import'],mapping:['Maintain','Mapping'],settings:['Maintain','Settings']};
 Object.defineProperty(RLAB,'neuro',{get:()=>['Explore',nmName()],enumerable:true});
 const crumbHTML=r=>'<div class="crumb2"><span>'+RLAB[r][0]+'</span><i>/</i><span class="cur">'+RLAB[r][1]+'</span></div>';
 function render(){
@@ -305,9 +307,9 @@ function render(){
   if(PAGE==='import'&&wiCfg().enabled&&!LIVE){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>Lansweeper import</h1></div><p class="lead">The work items could not be read, so the import is unavailable.</p>'+(WIERR?'<p class="muted">'+esc(WIERR)+'</p>':'')+'<div class="gap"><button class="btn" data-act="wi-reload">Try again</button></div>'; return; }
   if((PAGE==='appimport'||PAGE==='mapping')&&wiCfg().enabled){ m.className='ado'; m.innerHTML='<div class="ptitle"><h1>'+RLAB[PAGE][1]+'</h1></div><p class="lead">Not used while IT ATLAS reads applications, CIs and links from work items. Change them as work items, or use IT NeuroMap, then reload.</p>'; return; }
   if(LIVE&&(r==='mapping'||r==='appimport')){ m.className='ado'; m.innerHTML=crumbHTML(r)+'<div class="ptitle"><h1>'+RLAB[r][1]+'</h1></div><p class="lead">'+WI_LOCK+'</p>'; return; }
-  const noApps=!state.apps.length&&(r==='neuro'||r==='mapping');
+  const noApps=!state.apps.length&&(r==='neuro'||r==='dash'||r==='mapping');
   if(noApps){ m.className='ado'; m.innerHTML=emptyHTML(r); return; }
-  m.innerHTML=(r==='applications'||PAGE?'':crumbHTML(r))+({applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro})[r]();
+  m.innerHTML=(r==='applications'||r==='dash'||PAGE?'':crumbHTML(r))+({applications:viewApplications,inventory:viewInventory,import:viewImport,appimport:viewAppImport,mapping:viewMapping,settings:viewSettings,neuro:viewNeuro,dash:viewDash})[r]();
   if(r==='neuro') afterNeuro();
   if(r==='inventory') renderInvTable();
   if(r==='applications') renderAppList();
@@ -368,6 +370,25 @@ function buildDatalists(){
   el.innerHTML=[['all',[...apps,...tiers,...all]],['app',apps],['tier',tiers],['Server',by('Server')],['Network',by('Network')],['Hypervisor',by('Hypervisor')],['ci',all]].map(([k,l])=>'<datalist id="dl-'+k+'">'+opts(l)+'</datalist>').join('');
 }
 
+/* ---------- dashboard ---------- */
+function viewDash(){
+  const apps=state.apps, hOf=nmAppHealth, usedN=new Map(); apps.forEach(a=>nmUses(a).forEach(b=>usedN.set(b.id,(usedN.get(b.id)||0)+1)));
+  const oos=apps.filter(a=>hOf(a)==='eol'), soon=apps.filter(a=>hOf(a)==='soon'||hOf(a)==='seen'), risk=apps.filter(a=>a.infraRisk);
+  const hiCrit=a=>a.crit==='Critical'||a.crit==='High', stale=apps.filter(a=>{ const d=attDays(a); return d===null||d>365; }), noOwner=apps.filter(a=>!String(a.owner||'').trim());
+  const both=!scopeApps(), eolCi=both?state.cis.filter(c=>health(c)==='eol').length:0, unm=both?state.cis.filter(c=>!mappedTo(c.name).length).length:0;
+  const k=(n,l,tone,href,sub)=>'<a class="dk '+tone+'" href="'+href+'"><b>'+n+'</b><span>'+l+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</a>';
+  const tiles=[k(apps.length,'Applications','','#applications'),k(oos.length,'Out of support',oos.length?'crit':'ok','#applications',oos.filter(hiCrit).length+' critical or high'),k(soon.length,'Support ending or not seen',soon.length?'warn':'ok','#applications'),
+    k(risk.length,'Infra risk flagged',risk.length?'crit':'ok','#applications'),k(stale.length,'Attestation overdue',stale.length?'warn':'ok','#applications','Over 12 months or never'),k(noOwner.length,'No owner',noOwner.length?'warn':'ok','#applications')];
+  if(both) tiles.push(k(eolCi,'CIs end of life',eolCi?'crit':'ok','#inventory'),k(unm,'CIs not mapped',unm?'warn':'ok','#inventory'));
+  const reasons=a=>{ const r=[]; if(a.infraRisk) r.push('Infra risk'+(a.infraRiskNote?': '+esc(a.infraRiskNote):'')); else if(hOf(a)==='eol') r.push('Runs on end of life infrastructure'); else if(hOf(a)==='soon'||hOf(a)==='seen') r.push('Infrastructure support ending or not seen'); const d=attDays(a); if(d===null||d>365) r.push('Not attested in 12 months'); if(!String(a.owner||'').trim()) r.push('No owner'); return r; };
+  const rank={Critical:0,High:1,Medium:2,Low:3}, need=apps.map(a=>({a,r:reasons(a)})).filter(x=>x.r.length).sort((x,y)=>(hOf(y.a)==='eol')-(hOf(x.a)==='eol')||(rank[x.a.crit]??4)-(rank[y.a.crit]??4)||x.a.name.localeCompare(y.a.name)).slice(0,15);
+  const top=apps.filter(a=>usedN.get(a.id)).sort((x,y)=>usedN.get(y.id)-usedN.get(x.id)||x.name.localeCompare(y.name)).slice(0,5);
+  const row=x=>'<tr data-act="open-app" data-app="'+esc(x.a.id)+'" tabindex="0" role="button"><td><b>'+esc(x.a.name)+'</b><div class="muted">'+esc(x.a.service||'')+'</div></td><td>'+critPill(x.a.crit)+'</td><td>'+pill(HPILL[hOf(x.a)],appHLabel(x.a,hOf(x.a)))+'</td><td>'+x.r.map(t=>'<div>'+t+'</div>').join('')+'</td><td class="r">'+(usedN.get(x.a.id)||0)+'</td></tr>';
+  return '<div class="ptitle"><h1>Dashboard</h1></div><p class="lead">Where support, ownership and dependencies need attention. Select an application to open it in '+esc(nmName())+'.</p>'+
+    '<div class="dash-k">'+tiles.join('')+'</div>'+
+    '<div class="setcard"><h2>Applications needing attention</h2>'+(need.length?'<table class="dash-t"><thead><tr><th>Application</th><th>Criticality</th><th>Support</th><th>Why</th><th class="r">Used by</th></tr></thead><tbody>'+need.map(row).join('')+'</tbody></table>':'<p class="muted">Nothing needs attention.</p>')+'</div>'+
+    '<div class="setcard" style="margin-top:18px"><h2>Most depended on</h2>'+(top.length?'<table class="dash-t"><tbody>'+top.map(a=>'<tr data-act="open-app" data-app="'+esc(a.id)+'" tabindex="0" role="button"><td><b>'+esc(a.name)+'</b></td><td>'+critPill(a.crit)+'</td><td class="r">Used by '+usedN.get(a.id)+' application(s)</td></tr>').join('')+'</tbody></table>':'<p class="muted">No application dependencies recorded yet. Add them in '+esc(nmName())+' with Edit connections.</p>')+'</div>';
+}
 /* ---------- applications ---------- */
 function appMatch(a,q,ty){
   if(!q) return {ok:true,hits:[]};
@@ -395,7 +416,7 @@ function appChips(){
   (on.size?'<button class="clr" data-act="app-clear">Clear filters</button>':'');
 }
 function viewApplications(){
-  return '<div class="crumb2"><a href="#neuro" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
+  return '<div class="crumb2"><a href="#dash" class="bn">'+esc(brand().name)+'</a><i>/</i><a href="#applications">Explore</a><i>/</i><span>Applications</span></div>'+
   '<div class="ptitle"><h1>Applications</h1><span class="sp"></span><button class="cbtn primary" data-act="app-new">New application</button><a class="cbtn" href="#neuro">'+ico('graph',16)+esc(nmName())+'</a></div>'+
   '<div class="fbar">'+searchHTML('app-q',STYPES,ui.appq)+'<span class="sp"></span><span class="muted" id="app-count"></span></div>'+
   '<div class="fchips" id="app-chips">'+appChips()+'</div>'+
@@ -834,7 +855,7 @@ function showDemo(){
   if(state.demo) return;
   const keep={cis:state.cis,apps:state.apps,nextId:state.nextId,importLog:state.importLog};
   state=Object.assign(seed(),{settings:state.settings,demo:true,stash:keep}); resetUi();
-  go('neuro'); render(); toast('Showing sample data. Your own data is kept aside.');
+  go('dash'); render(); toast('Showing sample data. Your own data is kept aside.');
 }
 function exportJSON(){
   const out=LIVE?Object.assign({},state,{cis:LIVE.keep.cis,apps:LIVE.keep.apps,nextId:LIVE.keep.nextId,importLog:LIVE.keep.importLog,demo:LIVE.keep.demo,stash:LIVE.keep.stash}):state, blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'}), a=document.createElement('a');
@@ -878,6 +899,7 @@ function validateState(d){
   if(d.settings){
     if(d.settings.name!==undefined&&!str(d.settings.name)) return 'Invalid application name.';
     if(d.settings.wi!==undefined&&!wiValid(d.settings.wi)) return 'Invalid work item settings.';
+    if(d.settings.scope!==undefined&&!['apps','both'].includes(d.settings.scope)) return 'Invalid data scope.';
     if(d.settings.mapName!==undefined&&(typeof d.settings.mapName!=='string'||d.settings.mapName.length>30)) return 'Invalid map screen name.';
     if(d.settings.access!==undefined&&(!Array.isArray(d.settings.access)||d.settings.access.length>50||!d.settings.access.every(x=>normAcc(x)))) return 'Invalid access list.';
     if(d.settings.theme!==undefined&&!THEME_RE.test(String(d.settings.theme))) return 'Invalid theme colour.';
@@ -921,7 +943,7 @@ function validateState(d){
 function normalise(d){
   d.cis.forEach(c=>{ if(typeof c.storage!=='string') c.storage=''; });
   if(d.stash&&d.demo&&typeof d.stash==='object'){ const k=d.stash; d.stash={cis:k.cis,apps:k.apps,nextId:k.nextId,importLog:k.importLog}; normalise(d.stash); delete d.stash.settings; } else delete d.stash;
-  d.apps.forEach(a=>{ if(!a.custom||typeof a.custom!=='object'||Array.isArray(a.custom)) a.custom={}; a.service=a.service||'Other'; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); if(!Array.isArray(d.settings.appFields)) d.settings.appFields=[]; }
+  d.apps.forEach(a=>{ if(!a.custom||typeof a.custom!=='object'||Array.isArray(a.custom)) a.custom={}; a.service=a.service||'Other'; a.uses=Array.isArray(a.uses)?a.uses.filter(x=>typeof x==='string'):[]; a.infraRisk=a.infraRisk===true; a.infraRiskNote=typeof a.infraRiskNote==='string'?a.infraRiskNote.slice(0,500):''; a.comps=a.comps||[]; a.flows=a.flows||[]; a.comps.forEach(c=>{ delete c.port; c.items=c.items||{prod:[],dr:[]}; c.items.dr=c.items.dr||[]; }); a.flows.forEach(f=>{ f.label=String(f.label||'').trim().split(/\s+/)[0]||'TCP'; }); }); d.importLog=(Array.isArray(d.importLog)?d.importLog:[]).filter(l=>l&&typeof l==='object'); d.nextId=Number(d.nextId)||1000; d.settings=Object.assign({},DEF_BRAND,d.settings||{}); d.settings.logo=safeLogo(d.settings.logo); if(!Array.isArray(d.settings.appFields)) d.settings.appFields=[]; }
 
 /* ---------- custom application fields and application import ---------- */
 const MAX_APPS=5000, EXAMPLE_NAME='Example application', MAX_FIELDS=20, KEY_RE=/^[a-z0-9][a-z0-9_]{0,29}$/;
@@ -1116,7 +1138,8 @@ const nmCol=c=>c.type==='Server'?1:c.type==='Hypervisor'?2:3;
 const NM_COLS=['Applications','Servers','Hosts','Storage and network'];
 const nmTone=h=>h==='ok'?'ok':h==='eol'?'crit':h==='unk'?'mute':'warn';
 const nmCanEdit=()=>{ if(state.demo||(LIVE&&wiWriteIssue())) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase())); };
-function nmAppHealth(a){ const hs=appCIs(a).map(n=>health(state.cis.find(c=>c.name===n))); if(!hs.length) return 'unk'; if(hs.includes('eol')) return 'eol'; if(hs.includes('seen')||hs.includes('soon')) return 'soon'; return hs.includes('ok')?'ok':'unk'; }
+const appHLabel=(a,h)=>a.infraRisk?'Out of support':(h==='ok'&&scopeApps())?'Supported':HLABEL[h];
+function nmAppHealth(a){ if(a.infraRisk) return 'eol'; if(scopeApps()) return 'ok'; const hs=appCIs(a).map(n=>health(state.cis.find(c=>c.name===n))); if(!hs.length) return 'unk'; if(hs.includes('eol')) return 'eol'; if(hs.includes('seen')||hs.includes('soon')) return 'soon'; return hs.includes('ok')?'ok':'unk'; }
 function nmGraph(){
   const nodes=new Map(), edges=[], em=new Map(), byName=new Map(state.cis.map(c=>[c.name,c]));
   state.apps.forEach(a=>nodes.set('a:'+a.id,{k:'a:'+a.id,col:0,app:a,name:a.name}));
@@ -1126,8 +1149,10 @@ function nmGraph(){
   state.cis.forEach(c=>[['host','Runs on'],['switch','Connected to'],['storage','Stored on']].forEach(([f,rel])=>{ const t=c[f]&&byName.get(c[f]); if(t&&t!==c) add('c:'+c.id,'c:'+t.id,rel); }));
   return {nodes,edges};
 }
-const nmLabel=e=>e.rel==='flow'?(e.label||''):e.rel==='app'?([...e.tiers].slice(0,2).join(', ')+(e.tiers.size>2?'…':'')+' · '+[...e.envs].map(x=>x.toUpperCase()).join('/')):e.rel;
+const nmLabel=e=>e.rel==='dep'?'':e.rel==='flow'?(e.label||''):e.rel==='app'?([...e.tiers].slice(0,2).join(', ')+(e.tiers.size>2?'…':'')+' · '+[...e.envs].map(x=>x.toUpperCase()).join('/')):e.rel;
 function nmView(){
+  if(scopeApps()) NM.layout='deps';
+  if(NM.layout==='deps') return nmDepsView();
   if(NM.layout==='tier') return nmTierView();
   const g=nmGraph(), nodes=g.nodes;
   let edges=g.edges.filter(e=>NM.env==='all'||e.a[0]!=='a'||e.envs.has(NM.env));
@@ -1160,6 +1185,31 @@ function nmView(){
   const shown=cols.map((c,i)=>i).filter(i=>cols[i].length||hidden[i]);
   return {nodes,all:g.edges,edges,cols,hidden,shown,imp,focus,vis,total:{cis:state.cis.length,apps:state.apps.length}};
 }
+const nmUses=a=>(a.uses||[]).map(id=>state.apps.find(x=>x.id===id)).filter(Boolean);
+const nmUsedBy=a=>state.apps.filter(x=>(x.uses||[]).includes(a.id));
+function nmDepsView(){
+  const g=nmGraph(), nodes=g.nodes;
+  let fk=NM.focus&&NM.focus[0]==='a'&&nodes.has(NM.focus)?NM.focus:'';
+  if(!fk){ const rank={Critical:0,High:1,Medium:2,Low:3}, a=state.apps.slice().sort((x,y)=>(nmUses(y).length+nmUsedBy(y).length)-(nmUses(x).length+nmUsedBy(x).length)||(rank[x.crit]??4)-(rank[y.crit]??4)||x.name.localeCompare(y.name))[0]; if(a){ fk='a:'+a.id; NM.focus=fk; } }
+  const app=fk?nodes.get(fk).app:null, cols=[], labels=[], edges=[];
+  const lv=f=>{ const seen=new Set([app.id]), out=[]; let cur=[app]; for(let d=0;d<3;d++){ const nx=[]; cur.forEach(a=>f(a).forEach(b=>{ if(!seen.has(b.id)){ seen.add(b.id); nx.push(b); } })); if(!nx.length) break; nx.sort((x,y)=>x.name.localeCompare(y.name)); out.push(nx); cur=nx; } return out; };
+  if(app){
+    const up=lv(nmUsedBy), dn=lv(nmUses), ids=new Set([app.id]);
+    up.slice().reverse().forEach((l,i)=>{ cols.push(l.map(a=>nodes.get('a:'+a.id))); labels.push(up.length-i===1?'Used by':'Used by (step '+(up.length-i)+')'); l.forEach(a=>ids.add(a.id)); });
+    cols.push([nodes.get(fk)]); labels.push('Selected application');
+    dn.forEach((l,i)=>{ cols.push(l.map(a=>nodes.get('a:'+a.id))); labels.push(i===0?'Depends on':'Depends on (step '+(i+1)+')'); l.forEach(a=>ids.add(a.id)); });
+    state.apps.forEach(a=>{ if(!ids.has(a.id)) return; nmUses(a).forEach(b=>{ if(ids.has(b.id)) edges.push({a:'a:'+a.id,b:'a:'+b.id,rel:'dep',envs:new Set(),tiers:new Set()}); }); });
+  }
+  return {tier:true,deps:true,nodes,all:g.edges,edges,cols,hidden:cols.map(()=>0),shown:cols.map((c,i)=>i),imp:null,focus:fk,vis:new Set(),labels,app,nUp:app?nmUsedBy(app).length:0,nDn:app?nmUses(app).length:0};
+}
+function nmDepBlock(a,edit){
+  const dn=nmUses(a), up=nmUsedBy(a), li=x=>nmLi({n:{k:'a:'+x.id,name:x.name}},x.crit||'');
+  const dnH=edit?dn.map(x=>'<div class="nm-ed"><span>'+esc(x.name)+'</span><small>'+esc(x.crit||'')+'</small><button class="btn" data-act="nm-dep-rm" data-b="'+esc(x.id)+'">Remove</button></div>').join(''):dn.map(li).join('');
+  const opts=state.apps.filter(x=>x.id!==a.id&&!(a.uses||[]).includes(x.id)).slice(0,2000).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
+  return '<h3>Depends on</h3>'+(dnH||'<p class="muted">Does not depend on other applications.</p>')+
+    (edit?'<div class="nm-add"><select class="inp" id="nm-dep-sel"><option value="">Choose an application</option>'+opts+'</select><button class="btn primary" data-act="nm-dep-add">Add</button></div>':'')+
+    '<h3>Used by</h3>'+(up.map(li).join('')||'<p class="muted">No other application depends on this one.</p>')+(edit&&up.length?'<p class="muted hlp">To change who uses this application, open that application and edit its Depends on list.</p>':'');
+}
 function nmTierView(){
   const g=nmGraph(), nodes=g.nodes, byName=new Map(state.cis.map(c=>[c.name,c]));
   let fk=NM.focus&&NM.focus[0]==='a'&&nodes.has(NM.focus)?NM.focus:'';
@@ -1183,7 +1233,7 @@ function nmComp(n,i){
 function nmNode(n,i,v){
   if(n.comp) return nmComp(n,i);
   const h=n.app?nmAppHealth(n.app):health(n.ci), tone=nmTone(h);
-  let cls='nm-n'+(n.app?' app':'')+(NM.sel===n.k?' sel':'')+(NM.focus===n.k?' foc':'')+(v.tier?' kid':'');
+  let cls='nm-n'+(n.app?' app':'')+(NM.sel===n.k?' sel':'')+(NM.focus===n.k?' foc':'')+(v.tier&&!v.deps?' kid':'');
   if(v.imp) cls+=v.imp.has(n.k)?' imp':' dim';
   const sub=n.app?esc(n.app.service||''):esc(n.ci.type)+(n.ci.os?' · '+esc(n.ci.os):'')+(v.tier&&n.env==='dr'?' · DR':'');
   const dot=NM.lens==='support'?'<span class="nm-dot '+tone+'" title="'+esc(HLABEL[h])+'"></span>':'<span class="nm-dot imp"></span>';
@@ -1196,14 +1246,15 @@ function viewNeuro(){
   let msg='';
   if(NM.lens==='impact') msg=NM.sel&&v.imp?'<b>'+[...v.imp].filter(k=>k[0]==='a').length+'</b> application(s) depend on <b>'+esc(v.nodes.get(NM.sel).name)+'</b>, directly or through other items.':'Select any item to see every application that would be affected if it failed.';
   else msg='Dot colour shows support status: <span class="nm-dot ok"></span> supported, <span class="nm-dot warn"></span> ending soon or not seen, <span class="nm-dot crit"></span> end of life.';
-  if(v.tier) msg=v.app?'Tiers of <b>'+esc(v.app.name)+'</b>, left to right. Lines show how a request flows between tiers.':'There are no applications yet.';
+  if(v.deps) msg=v.app?'<b>'+esc(v.app.name)+'</b> depends on <b>'+v.nDn+'</b> and is used by <b>'+v.nUp+'</b> application(s). Arrows point from an application to the one it depends on.':'There are no applications yet.';
+  else if(v.tier) msg=v.app?'Tiers of <b>'+esc(v.app.name)+'</b>, left to right. Lines show how a request flows between tiers.':'There are no applications yet.';
   const hiddenCis=v.tier?0:state.cis.length-[...v.vis].filter(k=>k[0]==='c').length;
   const colsHtml=v.shown.map(ci=>'<div class="nm-col"><h4>'+esc((v.labels||NM_COLS)[ci])+'</h4>'+v.cols[ci].map((n,i)=>nmNode(n,i,v)).join('')+(v.hidden[ci]?'<button class="nm-more" data-act="nm-more" data-c="'+ci+'">+'+v.hidden[ci]+' more</button>':'')+'</div>').join('');
   const empty=!v.tier&&!v.edges.length&&!v.focus?'<div class="nm-empty"><b>Nothing is connected yet</b><span>Map servers to applications on the Mapping page, and set Hosted on, Connected to or Stored on on each CI, then they appear here.</span></div>':'';
   return '<div id="nm-wrap" class="'+(NM.fs?'fs':'')+'"><div class="ptitle"><h1>'+esc(nmName())+'</h1></div>'+
    '<div class="nm-ctrl">'+
     '<label class="nm-f nm-focus"><span>Focus</span><input class="inp" id="nm-focus" list="nm-dl" placeholder="Type an application or CI" autocomplete="off" value="'+esc(fname)+'" aria-label="Focus on an application or CI"></label>'+dl+
-    sel('nm-layout',[['graph','Connections'],['tier','By tier']],NM.layout,'Layout')+
+    sel('nm-layout',scopeApps()?[['deps','Dependencies']]:[['graph','Connections'],['tier','By tier'],['deps','Dependencies']],NM.layout,'Layout')+
     sel('nm-lens',[['support','Support status'],['impact','Impact']],NM.lens,'Lens')+
     sel('nm-depth',[[0,'Servers'],[1,'+ Hosts'],[2,'Full chain']],NM.depth,'Depth').replace('<select ','<select '+(v.tier?'disabled ':''))+
     sel('nm-env',[['all','All'],['prod','Prod'],['dr','DR']],NM.env,'Env')+
@@ -1245,7 +1296,7 @@ function nmDrawer(){
   let head, det, con='';
   if(n.app){ const a=n.app, h=nmAppHealth(a);
     head='<div class="nm-dk">Application</div><h2>'+esc(a.name)+'</h2>';
-    det=nmKv('Business service',esc(a.service||'—'))+nmKv('Criticality',critPill(a.crit))+nmKv('Support status',pill(HPILL[h],HLABEL[h]))+nmKv('Owner',esc(a.owner||'—'))+nmKv('Tier',esc(a.tier||'—'))+nmKv('Data class',esc(a.dataClass||'—'))+nmKv('RTO',esc(a.rto||'—'))+nmKv('State',statePill(a.state))+nmKv('Last attested',/^\d{4}-\d{2}-\d{2}$/.test(a.attested||'')?fd(a.attested):esc(a.attested||'—'))+nmKv('Code',esc(a.code||'—'));
+    det=nmKv('Business service',esc(a.service||'—'))+nmKv('Criticality',critPill(a.crit))+nmKv('Support status',pill(HPILL[h],appHLabel(a,h)))+(a.infraRisk||scopeApps()?nmKv('Infra risk',a.infraRisk?'Yes'+(a.infraRiskNote?' · '+esc(a.infraRiskNote):''):'No'):'')+nmKv('Owner',esc(a.owner||'—'))+nmKv('Tier',esc(a.tier||'—'))+nmKv('Data class',esc(a.dataClass||'—'))+nmKv('RTO',esc(a.rto||'—'))+nmKv('State',statePill(a.state))+nmKv('Last attested',/^\d{4}-\d{2}-\d{2}$/.test(a.attested||'')?fd(a.attested):esc(a.attested||'—'))+nmKv('Code',esc(a.code||'—'));
     if(NM.edit){ con='<h3>Servers and devices</h3>'+a.comps.map(cp=>['prod','dr'].map(env=>(cp.items[env]||[]).map(nm=>'<div class="nm-ed"><span>'+esc(nm)+'</span><small>'+esc(cp.name)+' · '+env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(a.id)+'" data-comp="'+esc(cp.id)+'" data-env="'+env+'" data-ci="'+esc(nm)+'">Remove</button></div>').join('')).join('')).join('')+
       '<h3>Add a device</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+(LIVE?TIERS.map(k=>({id:k,name:TL[k]})):a.comps).map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(cp.name)+'</option>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input class="inp" id="nm-m-ci" list="nm-dl" placeholder="Type a CI name" autocomplete="off"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
     else con='<h3>Runs on</h3>'+(L.out.map(l=>nmLi(l,nmLabel(l.e))).join('')||'<p class="muted">No servers or devices mapped.</p>');
@@ -1260,12 +1311,19 @@ function nmDrawer(){
       '<h3>Applications using it</h3>'+(used.map(u=>'<div class="nm-ed"><span>'+esc(u.app.name)+'</span><small>'+esc(u.comp.name)+' · '+u.env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(u.app.id)+'" data-comp="'+esc(u.comp.id)+'" data-env="'+u.env+'" data-ci="'+esc(c.name)+'">Remove</button></div>').join('')||'<p class="muted">None.</p>')+
       '<h3>Add to an application</h3><div class="nm-add">'+nmCiSel()+'<select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input type="hidden" id="nm-m-ci" value="'+esc(c.name)+'"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
     else con='<h3>Depends on</h3>'+(L.out.map(l=>nmLi(l,l.e.rel)).join('')||'<p class="muted">Nothing recorded.</p>')+'<h3>Used by</h3>'+(L.inn.map(l=>nmLi(l,l.e.rel==='app'?nmLabel(l.e):l.e.rel)).join('')||'<p class="muted">Nothing depends on this item.</p>'); }
+  if(n.app) con=nmDepBlock(n.app,NM.edit)+(scopeApps()?'':con);
   const tabs='<div class="nm-tabs"><button class="'+(NM.tab==='d'?'on':'')+'" data-act="nm-tab" data-v="d">Details</button><button class="'+(NM.tab==='c'?'on':'')+'" data-act="nm-tab" data-v="c">Connections</button></div>';
   const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(LIVE&&wiWriteIssue()?'Read-only: '+wiWriteIssue()+'.':state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
   d.innerHTML='<div class="nm-dh"><div>'+head+'</div><button class="btn nm-x" data-act="nm-close" aria-label="Close">×</button></div>'+tabs+(NM.tab==='d'?'<div class="nm-body">'+det+'</div>':'<div class="nm-body">'+con+foot+'</div>');
   d.hidden=false; d.scrollTop=0; document.body.classList.add('nm-open'); requestAnimationFrame(nmPaint);
 }
 function nmSave(msg){ Store.touch(); nmRefresh(false); nmDrawer(); if(msg) toast(msg); }
+acts['nm-dep-add']=()=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel), a=n&&n.app, sel=$('#nm-dep-sel'), b=sel&&state.apps.find(x=>x.id===sel.value); if(!a||!b||a===b) return toast('Choose an application.'); if((a.uses||[]).includes(b.id)) return toast('Already listed.');
+  if(!LIVE){ a.uses=(a.uses||[]).concat(b.id); return nmSave('Added.'); }
+  return nmLiveRun(async()=>{ const id=await wiCreateRel({from:a,to:b,relation:'Depends on'}); LIVE.rels.push({id,kind:'dep',a:a.id,b:b.id}); a.uses.push(b.id); },'Saved to work items.'); };
+acts['nm-dep-rm']=t=>{ if(!nmCanEdit()) return; const n=NM.v.nodes.get(NM.sel), a=n&&n.app; if(!a) return; const b=t.dataset.b;
+  if(!LIVE){ a.uses=(a.uses||[]).filter(x=>x!==b); return nmSave('Removed.'); }
+  return nmLiveRun(async()=>{ for(const r of LIVE.rels.filter(r=>r.kind==='dep'&&r.a===a.id&&r.b===b)){ await wiClose(r.id); LIVE.rels.splice(LIVE.rels.indexOf(r),1); } a.uses=a.uses.filter(x=>x!==b); },'Removed. The relationship work item was closed.'); };
 Object.assign(acts,{
   'nm-sel':t=>{ NM.sel=t.dataset.k; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
   'nm-comp':()=>{ NM.sel=NM.focus; NM.edit=false; NM.tab='d'; nmRefresh(false); nmDrawer(); },
@@ -1284,7 +1342,7 @@ Object.assign(acts,{
     if(cp.items[env].includes(ci.name)) return toast('Already mapped there.'); cp.items[env].push(ci.name); nmSave('Added.'); }
 });
 document.addEventListener('change',e=>{ const t=e.target, id=t.id; if(!id||id.indexOf('nm-')!==0||route()!=='neuro') return;
-  if(id==='nm-layout'){ NM.layout=t.value==='tier'?'tier':'graph'; NM.sel=null; closeDrawer(); nmRefresh(true); }
+  if(id==='nm-layout'){ NM.layout=['tier','deps'].includes(t.value)?t.value:'graph'; NM.sel=null; closeDrawer(); nmRefresh(true); }
   else if(id==='nm-lens'){ NM.lens=t.value==='impact'?'impact':'support'; nmRefresh(false); }
   else if(id==='nm-depth'){ NM.depth=Math.max(0,Math.min(2,+t.value||0)); nmRefresh(true); }
   else if(id==='nm-env'){ NM.env=['prod','dr'].includes(t.value)?t.value:'all'; nmRefresh(true); }
@@ -1300,13 +1358,13 @@ window.addEventListener('resize',()=>{ if(route()==='neuro') nmPaint(); });
 const WI_TYPES=[['app','Application CI'],['ci','Infrastructure CI'],['rel','CI Relationship']];
 /* [key, label, accepted names (letters and digits only, lower case), hint] */
 const WI_FIELDS={
-  app:[['service','Business service',['businessservice','service']],['code','Application code',['applicationcode','appcode','applicationid','code']],['tier','Business tier',['businesstier','tier']],['crit','Criticality',['criticality','businesscriticality','crit']],['owner','Owner',['applicationowner','businessowner','owner']],['dataClass','Data classification',['dataclassification','dataclass']],['rto','RTO',['recoverytimeobjective','rto']],['attested','Last attested',['lastattested','attestationdate','attested']]],
+  app:[['service','Business service',['businessservice','service']],['code','Application code',['applicationcode','appcode','applicationid','code']],['tier','Business tier',['businesstier','tier']],['crit','Criticality',['criticality','businesscriticality','crit']],['owner','Owner',['applicationowner','businessowner','owner']],['dataClass','Data classification',['dataclassification','dataclass']],['rto','RTO',['recoverytimeobjective','rto']],['infraRisk','Infra risk (Yes/No)',['infrarisk','infrastructurerisk','outofsupport','eolrisk']],['infraRiskNote','Infra risk details',['infrariskdetails','infrariskdetail','infrariskreason','infrastructureriskdetails','outofsupportdetails','outofsupportreason']],['attested','Last attested',['lastattested','attestationdate','attested']]],
   ci:[['type','CI type',['citype','assettype','cikind','type','kind']],['ip','IP address',['ipaddress','ipaddr','ip']],['serial','Serial number',['serialnumber','serial','sn']],['os','Operating system',['operatingsystem','os']],['model','Model',['hardwaremodel','model']],['lastSeen','Last seen',['lastseen','lastseendate','lastdiscovered']]],
   rel:[['from','From CI',['fromci','from','source']],['to','To CI',['toci','to','target']],['relation','Relation type',['relationtype','relation','linktype']],['tier','Tier',['apptier','tier']],['env','Environment',['environment','env']]]
 };
 const WI_REQ={app:[],ci:[],rel:['from','to']};
 const WI_GUIDE={
-  app:[['Business Service','Text','Groups applications, for example Customer Services'],['Application Code','Text','Short id, for example APP-0001'],['Business Tier','Text or picklist','Tier 1, Tier 2 ...'],['Criticality','Picklist: Critical, High, Medium, Low','Drives the attestation period'],['Application Owner','Text or identity','Person or team'],['Data Classification','Text or picklist','Public, Internal, Confidential ...'],['RTO','Text','For example 4 h'],['Last Attested','Date','Optional']],
+  app:[['Business Service','Text','Groups applications, for example Customer Services'],['Application Code','Text','Short id, for example APP-0001'],['Business Tier','Text or picklist','Tier 1, Tier 2 ...'],['Criticality','Picklist: Critical, High, Medium, Low','Drives the attestation period'],['Application Owner','Text or identity','Person or team'],['Data Classification','Text or picklist','Public, Internal, Confidential ...'],['RTO','Text','For example 4 h'],['Last Attested','Date','Optional'],['Infra Risk','Boolean (Yes/No)','Optional. Yes marks the application out of support. Used when infrastructure CIs are not loaded'],['Infra Risk Details','Text (multiple lines)','Optional. Shown with the out of support flag']],
   ci:[['CI Type','Picklist: Server, Hypervisor, Switch, Load balancer, Firewall, Storage, Other','Decides which column of the map the CI appears in'],['IP Address','Text','Optional'],['Serial Number','Text','Optional here; the Lansweeper import will use it as the match key'],['Operating System','Text','Support status is worked out from this'],['Model','Text','Optional'],['Last Seen','Date','Optional. Falls back to the changed date']],
   rel:[['From CI','Text (required)','The work item ID or the exact title of the application or CI that depends on the other'],['To CI','Text (required)','The ID or exact title of the server, host, storage or network device'],['Relation Type','Picklist: Runs on, Connected to, Stored on, Depends on','Applications to servers can use any value; CI to CI links use Runs on, Connected to or Stored on'],['Tier','Picklist: Client, Edge, Web tier, API tier, Application tier, Middleware, Database','Application links only'],['Environment','Picklist: Prod, DR','Application links only. Blank means Prod']]
 };
@@ -1335,10 +1393,10 @@ const wiCrit=s=>{ const v=String(s||'').trim().toLowerCase(), hit=['Critical','H
 const wiTier=s=>{ const n=wiNorm(s); if(!n) return 'app'; const hit=TIERS.find(k=>k===n||wiNorm(TL[k])===n||wiNorm(TL[k]).startsWith(n)); return hit||({database:'db',data:'db',middleware:'mw',application:'app',frontend:'web',loadbalancer:'edge',client:'client',clients:'client'})[n]||'app'; };
 const wiIso=s=>{ const v=String(s||'').trim().slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:(toIso(String(s||'').trim())||''); };
 async function wiLoad(cfg){
-  if(!cfg.project||!cfg.types.app||!cfg.types.ci) throw new Error('Choose a project and at least the Application CI and Infrastructure CI types.');
+  if(!cfg.project||!cfg.types.app||(!cfg.types.ci&&!scopeApps())) throw new Error(scopeApps()?'Choose a project and the Application CI type.':'Choose a project and at least the Application CI and Infrastructure CI types.');
   const q=s=>String(s).replace(/'/g,"''"), P=encodeURIComponent(cfg.project), stats={truncated:false};
   const run=async g=>{
-    const type=cfg.types[g]; if(!type) return [];
+    const type=cfg.types[g]; if(!type||(g==='ci'&&scopeApps())) return [];
     const r=await api(P+'/_apis/wit/wiql?api-version=6.0&$top=20000',{method:'POST',body:JSON.stringify({query:"SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '"+q(cfg.project)+"' AND [System.WorkItemType] = '"+q(type)+"' ORDER BY [System.Id]"})});
     const ids=(r.workItems||[]).map(w=>w.id); if(ids.length>=20000) stats.truncated=true;
     const refs=[...new Set(['System.Title','System.State','System.ChangedDate',...Object.values(cfg.map[g]||{})])], chunks=[]; for(let i=0;i<ids.length;i+=200) chunks.push(ids.slice(i,i+200));
@@ -1351,7 +1409,7 @@ async function wiLoad(cfg){
   const title=w=>String((w.fields||{})['System.Title']||'').trim().slice(0,200);
   const usedC=new Set(), usedA=new Set(), uniq=(set,n,id)=>{ let x=n||('Item '+id); if(set.has(x.toLowerCase())) x+=' (#'+id+')'; set.add(x.toLowerCase()); return x; };
   const cis=C.filter(live).map(w=>({id:'WI-'+w.id,type:wiType(mv('ci',w,'type')),name:uniq(usedC,title(w),w.id),ip:mv('ci',w,'ip'),serial:mv('ci',w,'serial'),os:mv('ci',w,'os'),model:mv('ci',w,'model'),kind:'',host:'',switch:'',storage:'',lastSeen:wiIso(mv('ci',w,'lastSeen'))||wiIso((w.fields||{})['System.ChangedDate'])||TODAY_S,missing:false,wi:w.id}));
-  const apps=A.filter(live).map(w=>({id:'WI-'+w.id,service:mv('app',w,'service')||'Other',name:uniq(usedA,title(w),w.id),code:mv('app',w,'code'),tier:mv('app',w,'tier'),crit:wiCrit(mv('app',w,'crit')),owner:mv('app',w,'owner'),dataClass:mv('app',w,'dataClass'),rto:mv('app',w,'rto'),state:'Discovered',attested:wiIso(mv('app',w,'attested')),changes:{},custom:{},comps:[],flows:[],wi:w.id}));
+  const apps=A.filter(live).map(w=>({id:'WI-'+w.id,service:mv('app',w,'service')||'Other',name:uniq(usedA,title(w),w.id),code:mv('app',w,'code'),tier:mv('app',w,'tier'),crit:wiCrit(mv('app',w,'crit')),owner:mv('app',w,'owner'),dataClass:mv('app',w,'dataClass'),rto:mv('app',w,'rto'),state:'Discovered',attested:wiIso(mv('app',w,'attested')),changes:{},custom:{},comps:[],flows:[],uses:[],infraRisk:/^(yes|true|y|1)$/i.test(mv('app',w,'infraRisk')),infraRiskNote:mv('app',w,'infraRiskNote').slice(0,500),wi:w.id}));
   const byId=new Map(), cName=new Map(), aName=new Map();
   cis.forEach(c=>{ byId.set(String(c.wi),{ci:c}); cName.set(c.name.toLowerCase(),{ci:c}); }); apps.forEach(a=>{ byId.set(String(a.wi),{app:a}); aName.set(a.name.toLowerCase(),{app:a}); });
   const find=s=>{ s=String(s||'').trim(); if(/^#?\d+$/.test(s)){ const r=byId.get(s.replace('#','')); if(r) return r; } const k=s.toLowerCase(); return cName.get(k)||aName.get(k)||null; };
@@ -1359,6 +1417,7 @@ async function wiLoad(cfg){
   R.filter(live).forEach(w=>{
     const f=find(mv('rel',w,'from')), t=find(mv('rel',w,'to'));
     if(!f||!t){ unresolved.push('#'+w.id); return; }
+    if(f.app&&t.app){ if(f.app!==t.app&&!f.app.uses.includes(t.app.id)){ f.app.uses.push(t.app.id); links++; rels.push({id:w.id,kind:'dep',a:f.app.id,b:t.app.id}); } else skipped++; return; }
     if(f.app&&t.ci){ const tier=wiTier(mv('rel',w,'tier')), env=/dr/i.test(mv('rel',w,'env'))?'dr':'prod'; let cp=f.app.comps.find(c=>c.tier===tier); if(!cp){ cp={id:tier,tier,name:TL[tier],tech:'',port:'',items:{prod:[],dr:[]}}; f.app.comps.push(cp); } if(!cp.items[env].includes(t.ci.name)) cp.items[env].push(t.ci.name); links++; rels.push({id:w.id,kind:'app',a:f.app.id,b:t.ci.id,tier,env}); }
     else if(f.ci&&t.ci){ const rel=wiNorm(mv('rel',w,'relation')), fld=rel==='runson'?'host':rel==='connectedto'?'switch':rel==='storedon'?'storage':''; if(fld){ f.ci[fld]=t.ci.name; links++; rels.push({id:w.id,kind:'ci',a:f.ci.id,b:t.ci.id,fld}); } else skipped++; }
     else skipped++;
@@ -1377,7 +1436,7 @@ async function wiBoot(){
 }
 function wiBox(){
   if(WIERR) return '<div class="demobox">Could not load work items ('+esc(WIERR)+'). Showing the saved data instead.<button class="btn" data-act="wi-reload">Try again</button></div>';
-  if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs, <b>'+s.links+'</b> links. '+(wiWriteIssue()?'Read-only for now.':'Edits in IT NeuroMap are saved to work items.')+'<button class="btn" data-act="wi-reload">Reload</button></div>'; }
+  if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, '+(scopeApps()?'':'<b>'+s.cis+'</b> CIs, ')+'<b>'+s.links+'</b> links. '+(wiWriteIssue()?'Read-only for now.':'Edits in IT NeuroMap are saved to work items.')+'<button class="btn" data-act="wi-reload">Reload</button></div>'; }
   return '';
 }
 const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm|restore-apply|demo-show|demo-clear)$/;
@@ -1404,16 +1463,17 @@ function wiTab(tabs){
   const sel=(list,cur,ph,attr)=>'<select class="inp" '+attr+'><option value="">'+ph+'</option>'+list.map(x=>'<option value="'+esc(x)+'"'+(x===cur?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>';
   const projs=(WS.projects||[]).slice(); if(c.project&&!projs.includes(c.project)) projs.unshift(c.project);
   const types=(WS.types||[]).slice(); WI_TYPES.forEach(([g])=>{ if(c.types[g]&&!types.includes(c.types[g])) types.push(c.types[g]); });
-  const typeRows=WI_TYPES.map(([g,l])=>'<div class="setrow"><label for="wi-t-'+g+'">'+l+'</label><div>'+sel(types,c.types[g],g==='rel'?'None (links not loaded)':'Choose a work item type','id="wi-t-'+g+'" data-g="'+g+'"')+'</div></div>').join('');
-  const fieldCard=WI_TYPES.map(([g,l])=>{
+  const WI_T=WI_TYPES.filter(x=>!(x[0]==='ci'&&scopeApps())), typeRows=WI_T.map(([g,l])=>'<div class="setrow"><label for="wi-t-'+g+'">'+l+'</label><div>'+sel(types,c.types[g],g==='rel'?'None (links not loaded)':'Choose a work item type','id="wi-t-'+g+'" data-g="'+g+'"')+'</div></div>').join('');
+  const fieldCard=WI_T.map(([g,l])=>{
     if(!c.types[g]) return '';
     const fl=WS.fields[g];
     const rows=WI_FIELDS[g].map(([k,label])=>{ const cur=c.map[g][k]||'', opts=(fl||[]).map(f=>'<option value="'+esc(f.referenceName)+'"'+(f.referenceName===cur?' selected':'')+'>'+esc(f.name)+' ('+esc(f.referenceName)+')</option>').join('');
       return '<tr><td>'+esc(label)+(WI_REQ[g].includes(k)?' <span class="muted">(required)</span>':'')+'</td><td><select class="inp wi-f" data-g="'+g+'" data-k="'+k+'"><option value="">Not mapped</option>'+opts+(cur&&!(fl||[]).some(f=>f.referenceName===cur)?'<option value="'+esc(cur)+'" selected>'+esc(cur)+' (not found)</option>':'')+'</select></td></tr>'; }).join('');
     return '<h3 style="margin:14px 0 6px;font-size:14px">'+l+' <span class="muted" style="font-weight:400">· '+esc(c.types[g])+'</span></h3>'+(fl?'':'<p class="muted">Loading fields…</p>')+'<table class="alist compact"><tbody><tr><td>Name</td><td class="muted">Always the work item title</td></tr>'+rows+'</tbody></table>';
   }).join('');
-  const guide=WI_TYPES.map(([g,l])=>'<h3 style="margin:14px 0 6px;font-size:14px">'+l+'</h3><table class="alist compact"><thead><tr><th>Field to add</th><th>Type</th><th>Notes</th></tr></thead><tbody>'+WI_GUIDE[g].map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="muted">'+esc(r[2])+'</td></tr>').join('')+'</tbody></table>').join('');
-  return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+'<p class="lead">Read applications, CIs and links from Azure DevOps work items instead of the data stored in IT ATLAS. Edits in IT NeuroMap and the Lansweeper import are written back to work items. Settings changes save automatically.</p>'+
+  const guide=WI_T.map(([g,l])=>'<h3 style="margin:14px 0 6px;font-size:14px">'+l+'</h3><table class="alist compact"><thead><tr><th>Field to add</th><th>Type</th><th>Notes</th></tr></thead><tbody>'+WI_GUIDE[g].map(r=>'<tr><td>'+esc(r[0])+'</td><td>'+esc(r[1])+'</td><td class="muted">'+esc(r[2])+'</td></tr>').join('')+'</tbody></table>').join('');
+  const scopeCard='<div class="setcard" style="margin-bottom:18px"><h2>Data scope</h2><div class="setrow"><label for="set-scope">What IT ATLAS manages</label><div><select class="inp" id="set-scope"><option value="both"'+(scopeApps()?'':' selected')+'>Applications and infrastructure CIs</option><option value="apps"'+(scopeApps()?' selected':'')+'>Applications only</option></select><div class="muted hlp">Applications only: servers and devices are not mapped. Track infrastructure risk on each application with the Infra Risk fields instead, and the CI inventory is hidden. Application to application dependencies work in both modes.</div></div></div></div>';
+  return '<div class="ptitle"><h1>Settings</h1></div>'+tabs+scopeCard+'<p class="lead">Read applications, CIs and links from Azure DevOps work items instead of the data stored in IT ATLAS. Edits in IT NeuroMap and the Lansweeper import are written back to work items. Settings changes save automatically.</p>'+
    '<div class="setcard"><h2>Source</h2>'+
    '<div class="setrow"><label for="wi-on">Use work items</label><div><label><input type="checkbox" id="wi-on" '+(c.enabled?'checked':'')+'> Load applications, CIs and links from work items</label><div class="muted hlp">Applies the next time IT ATLAS is opened or reloaded. Turning it off brings back the data stored in IT ATLAS, which is never changed while this is on.</div></div></div>'+
    (window.VSS?'':'<p class="muted">Open this page inside Azure DevOps to pick a project and work item types.</p>')+
@@ -1436,6 +1496,7 @@ Object.assign(acts,{
 document.addEventListener('change',async e=>{
   const t=e.target; if(!t||!(t.id&&t.id.indexOf('wi-')===0||t.classList&&t.classList.contains('wi-f'))) return;
   try{
+    if(t.id==='set-scope'){ state.settings=Object.assign(brand(),{scope:t.value==='apps'?'apps':'both'}); Store.touch(); render(); toast(t.value==='apps'?'Applications only. Reload to load work items again.':'Applications and infrastructure CIs. Reload to load work items again.'); return; }
     if(t.id==='wi-on'){ wiSet(c=>{ c.enabled=t.checked; }); toast(t.checked?'Saved. Reload IT ATLAS to load from work items.':'Saved. IT ATLAS will use its stored data.'); }
     else if(t.id==='wi-proj'){ wiSet(c=>{ c.project=t.value; c.types={app:'',ci:'',rel:''}; c.map={app:{},ci:{},rel:{}}; }); WS.types=null; WS.fields={}; WS.err=''; if(t.value){ await wiTypeList(t.value); for(const [g] of WI_TYPES) await wiFieldList(g,false); } wiRerender(); }
     else if(t.id.indexOf('wi-t-')===0){ const g=t.dataset.g; wiSet(c=>{ c.types[g]=t.value; c.map[g]={}; }); WS.err=''; delete WS.fields[g]; wiRerender(); await wiFieldList(g,false); wiRerender(); }
@@ -1448,7 +1509,7 @@ document.addEventListener('change',async e=>{
 let WRITING=false;
 const WI_REL={host:'Runs on',switch:'Connected to',storage:'Stored on'};
 const WI_TIERLAB=k=>k==='client'?'Client':TL[k];
-function wiWriteIssue(){ const c=wiCfg(); if(!c.types.rel) return 'choose the CI Relationship type on the Work items tab'; const m=c.map.rel, miss=[['from','From CI'],['to','To CI'],['relation','Relation type'],['tier','Tier'],['env','Environment']].filter(x=>!m[x[0]]).map(x=>x[1]); return miss.length?'map these CI Relationship fields on the Work items tab: '+miss.join(', '):''; }
+function wiWriteIssue(){ const c=wiCfg(); if(!c.types.rel) return 'choose the CI Relationship type on the Work items tab'; const m=c.map.rel, miss=[['from','From CI'],['to','To CI'],['relation','Relation type'],['tier','Tier'],['env','Environment']].filter(x=>!(scopeApps()&&(x[0]==='tier'||x[0]==='env'))).filter(x=>!m[x[0]]).map(x=>x[1]); return miss.length?'map these CI Relationship fields on the Work items tab: '+miss.join(', '):''; }
 function nmCiSel(){
   if(LIVE) return '<select class="inp" id="nm-m-app">'+state.apps.slice(0,2000).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('')+'</select><select class="inp" id="nm-m-tier">'+TIERS.map(k=>'<option value="'+k+'">'+esc(TL[k])+'</option>').join('')+'</select>';
   return '<select class="inp" id="nm-m-comp">'+state.apps.slice(0,2000).map(a=>'<optgroup label="'+esc(a.name)+'">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(a.name+' · '+cp.name)+'</option>').join('')+'</optgroup>').join('')+'</select>';
@@ -1561,6 +1622,7 @@ function wiDesired(){
   const byName=new Map(state.cis.map(c=>[c.name,c])), out=[];
   state.cis.forEach(c=>['host','switch','storage'].forEach(f=>{ const t=c[f]&&byName.get(c[f]); if(t) out.push({kind:'ci',a:c,b:t,fld:f}); }));
   state.apps.forEach(a=>a.comps.forEach(cp=>['prod','dr'].forEach(env=>(cp.items[env]||[]).forEach(n=>{ const t=byName.get(n); if(t) out.push({kind:'app',a,b:t,tier:cp.tier,env}); }))));
+  state.apps.forEach(a=>nmUses(a).forEach(b=>out.push({kind:'dep',a,b})));
   return out;
 }
 async function wiConvPlan(){
@@ -1568,8 +1630,8 @@ async function wiConvPlan(){
   const wiOf=new Map(), newCis=[], newApps=[];
   state.cis.forEach(c=>{ const e=ex.cis.find(x=>(c.serial&&x.serial&&x.serial===c.serial)||lc(x.name)===lc(c.name)); if(e) wiOf.set(c,e.wi); else newCis.push(c); });
   state.apps.forEach(a=>{ const e=ex.apps.find(x=>lc(x.name)===lc(a.name)); if(e) wiOf.set(a,e.wi); else newApps.push(a); });
-  const exKey=new Set(ex.rels.map(r=>r.kind==='ci'?'c|'+r.a+'|'+r.b+'|'+r.fld:'a|'+r.a+'|'+r.b+'|'+r.tier+'|'+r.env));
-  const links=wiDesired().filter(l=>{ const a=wiOf.get(l.a), b=wiOf.get(l.b); if(!a||!b) return true; const k=l.kind==='ci'?'c|WI-'+a+'|WI-'+b+'|'+l.fld:'a|WI-'+a+'|WI-'+b+'|'+l.tier+'|'+l.env; return !exKey.has(k); });
+  const exKey=new Set(ex.rels.map(r=>r.kind==='ci'?'c|'+r.a+'|'+r.b+'|'+r.fld:r.kind==='dep'?'d|'+r.a+'|'+r.b:'a|'+r.a+'|'+r.b+'|'+r.tier+'|'+r.env));
+  const links=wiDesired().filter(l=>{ const a=wiOf.get(l.a), b=wiOf.get(l.b); if(!a||!b) return true; const k=l.kind==='ci'?'c|WI-'+a+'|WI-'+b+'|'+l.fld:l.kind==='dep'?'d|WI-'+a+'|WI-'+b:'a|WI-'+a+'|WI-'+b+'|'+l.tier+'|'+l.env; return !exKey.has(k); });
   return {wiOf,newCis,newApps,links,existing:wiOf.size,totalLinks:wiDesired().length};
 }
 async function wiConvRun(plan,say){
@@ -1577,7 +1639,7 @@ async function wiConvRun(plan,say){
   const t1=[...plan.newCis.map(c=>async()=>{ const id=await wiCreate('ci',c.name,{type:c.type,ip:c.ip,serial:c.serial,os:c.os,model:c.model,lastSeen:c.lastSeen}); wiOf.set(c,id); made++; }),
     ...plan.newApps.map(a=>async()=>{ const id=await wiCreate('app',a.name,{service:a.service,code:a.code,tier:a.tier,crit:a.crit,owner:a.owner,dataClass:a.dataClass,rto:a.rto,attested:/^\d{4}-\d{2}-\d{2}$/.test(a.attested||'')?a.attested:''}); wiOf.set(a,id); made++; })];
   errs.push(...await wiPool(t1,4,(d,t)=>say('Creating items '+d+' of '+t+'…')));
-  const t2=plan.links.filter(l=>wiOf.get(l.a)&&wiOf.get(l.b)).map(l=>async()=>{ await wiCreateRel({from:{name:l.a.name,wi:wiOf.get(l.a)},to:{name:l.b.name,wi:wiOf.get(l.b)},relation:l.kind==='ci'?WI_REL[l.fld]:'Runs on',tier:l.tier,env:l.env}); lk++; });
+  const t2=plan.links.filter(l=>wiOf.get(l.a)&&wiOf.get(l.b)).map(l=>async()=>{ await wiCreateRel({from:{name:l.a.name,wi:wiOf.get(l.a)},to:{name:l.b.name,wi:wiOf.get(l.b)},relation:l.kind==='ci'?WI_REL[l.fld]:l.kind==='dep'?'Depends on':'Runs on',tier:l.tier,env:l.env}); lk++; });
   errs.push(...await wiPool(t2,4,(d,t)=>say('Creating links '+d+' of '+t+'…')));
   return {made,lk,errs,skippedLinks:plan.links.length-t2.length};
 }
