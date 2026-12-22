@@ -184,8 +184,8 @@ function shell(r){
 }
 function route(){
   const h=location.hash.slice(1)||'overview';let r=h,html;
-  if(h.startsWith('app-')&&BYID[h.slice(4)]){r='apps';html=vApp(BYID[h.slice(4)])}
-  else if(h.startsWith('map-')&&BYID[h.slice(4)]){r='map';html=vMap(BYID[h.slice(4)])}
+  if(/^app-\d+$/.test(h)&&BYID[h.slice(4)]){r='apps';html=vApp(BYID[h.slice(4)])}
+  else if(/^map-\d+$/.test(h)&&BYID[h.slice(4)]){r='map';html=vMap(BYID[h.slice(4)])}
   else if(h==='map'){r='map';html=vMap(defaultMapApp())}
   else if(h==='portfolio'){html=vPortfolio()}
   else if(h==='apps'){html=vApps()}

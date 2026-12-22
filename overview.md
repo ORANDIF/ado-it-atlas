@@ -21,3 +21,11 @@ IT ATLAS reads your **Application CI** work items and shows, in one place, what 
 ## Dependencies
 
 Use the built-in **Predecessor** link. If Customer Portal needs API Gateway, open Customer Portal, add a Predecessor link to API Gateway. IT ATLAS then shows *Depends on: API Gateway* on Customer Portal and *Used by: Customer Portal* on API Gateway.
+
+## Upgrading from 1.0.x
+
+Version 1.1 is a rewrite. It reads Application CI work items instead of keeping its own records. The older Lansweeper import, CI inventory, mapping and relationship write-back are gone. Data saved by 1.0.x is not deleted, but IT ATLAS no longer reads it, and the name, logo and colour start from the defaults, so set them again in Project settings.
+
+## Permissions
+
+IT ATLAS asks for `vso.work` (read work items) and `vso.project` (read the project list for the settings page). Neither allows changes.

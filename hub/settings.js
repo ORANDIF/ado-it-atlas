@@ -29,11 +29,15 @@ function view(){
   return h;
 }
 function draw(keepScroll){const y=scrollY;$('#page').innerHTML=view();if(keepScroll)scrollTo(0,y)}
-async function loadLists(){
+async function loadTypes(){
   const proj=DRAFT.project||ctx().project.name;
   try{TYPES=((await api(encodeURIComponent(proj)+'/_apis/wit/workitemtypes?api-version=6.0')).value||[]).filter(x=>!x.isDisabled).map(x=>x.name).sort((a,b)=>a.localeCompare(b))}catch(e){TYPES=[]}
+}
+async function loadFields(){
+  const proj=DRAFT.project||ctx().project.name;
   try{FIELDS_LIST=await listFields(proj,DRAFT.wit);AUTO=autoMap(FIELDS_LIST)}catch(e){FIELDS_LIST=[];AUTO={}}
 }
+async function loadLists(){await loadTypes();await loadFields()}
 async function save(){
   const msg=$('#savemsg');msg.textContent='Saving…';
   try{
@@ -52,15 +56,15 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='bn'){DRAFT.brand.name=e.target.value.slice(0,30)||DEF_SETTINGS.brand.name}
-  else if(e.target.id==='bcur'){DRAFT.currency=e.target.value.slice(0,8)}
+  else if(e.target.id==='bcur'){e.target.value=e.target.value.replace(/[^A-Za-z0-9$€£¥ .\-]/g,'').slice(0,8);DRAFT.currency=e.target.value}
   else if(e.target.id==='bcol'){DRAFT.brand.accent=e.target.value;applyBrand(DRAFT.brand)}
 });
 document.addEventListener('change',async e=>{
   const t=e.target;
   if(t.id==='bcol'){draw(1)}
-  else if(t.id==='blogo'){const f=t.files[0];if(!f)return;if(f.size>300*1024){toast('That file is over 300 KB.');return}const fr=new FileReader();fr.onload=()=>{const d=String(fr.result);if(!/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(d)){toast('Use a PNG, JPEG, WebP or SVG file.');return}DRAFT.brand.logo=d;draw(1)};fr.readAsDataURL(f)}
-  else if(t.id==='sproj'){DRAFT.project=t.value;DRAFT.map={};await loadLists();if(TYPES.length&&!TYPES.includes(DRAFT.wit))DRAFT.wit=TYPES.includes('Application CI')?'Application CI':TYPES[0];await loadLists();draw(1)}
-  else if(t.id==='swit'){DRAFT.wit=t.value;DRAFT.map={};await loadLists();draw(1)}
+  else if(t.id==='blogo'){const f=t.files[0];if(!f)return;if(f.size>300*1024){toast('That file is over 300 KB.');return}const fr=new FileReader();fr.onload=()=>{const d=String(fr.result);if(!LOGO_RE.test(d)){toast('Use a PNG, JPEG, WebP or SVG file.');return}DRAFT.brand.logo=d;draw(1)};fr.readAsDataURL(f)}
+  else if(t.id==='sproj'){DRAFT.project=t.value;DRAFT.map={};await loadTypes();if(TYPES.length&&!TYPES.includes(DRAFT.wit))DRAFT.wit=TYPES.includes('Application CI')?'Application CI':TYPES[0];await loadFields();draw(1)}
+  else if(t.id==='swit'){DRAFT.wit=t.value;DRAFT.map={};await loadFields();draw(1)}
   else if(t.dataset.map){DRAFT.map[t.dataset.map]=t.value;draw(1)}
 });
 async function bootSettings(){

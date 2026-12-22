@@ -8,7 +8,7 @@ const DAY=864e5,TODAY=new Date(new Date().toISOString().slice(0,10)+'T00:00:00Z'
 const days=d=>d?Math.round((new Date(d+'T00:00:00Z')-TODAY)/DAY):null;
 const fd=d=>d?d.split('-').reverse().join('/'):'—';
 let CURRENCY='';
-const money=n=>(n===''||n==null?'—':(CURRENCY?CURRENCY+' ':'')+Number(n).toLocaleString('en-US'));
+const money=n=>(n===''||n==null?'—':(CURRENCY?esc(CURRENCY)+' ':'')+Number(n).toLocaleString('en-US'));
 
 /* ---------- Azure DevOps access ---------- */
 const ctx=()=>VSS.getWebContext();
@@ -21,14 +21,17 @@ async function api(path,opts){
 }
 /* ---------- settings ---------- */
 const SKEY='it-atlas-settings';
+/* Settings live in shared storage that any signed-in user could write to, so everything is checked again on load. */
+const LOGO_RE=/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+\/]+={0,2}$/;
+const CUR_RE=/^[A-Za-z0-9$€£¥ .\-]{0,8}$/;
 const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
 async function loadSettings(){
   let s={};
   try{const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);s=(await svc.getValue(SKEY,{scopeType:'Default'}))||{}}catch(e){s={}}
   const b=Object.assign({},DEF_SETTINGS.brand,s.brand||{});
   b.name=String(b.name||'IT ATLAS').slice(0,30);b.accent=/^#[0-9a-f]{6}$/i.test(b.accent)?b.accent:DEF_SETTINGS.brand.accent;
-  b.logo=/^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(b.logo||'')?b.logo:'';
-  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:String(s.currency||'').slice(0,8),brand:b};
+  b.logo=LOGO_RE.test(b.logo||'')?b.logo:'';
+  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',brand:b};
 }
 async function saveSettings(s){const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);await svc.setValue(SKEY,s,{scopeType:'Default'})}
 /* Only project administrators and members of administrator groups may change settings. Checks "Edit project-level information". */
@@ -97,12 +100,12 @@ const dt=v=>{const s=String(v||'');return /^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isNaN(n)?'':n};
 const yes=v=>/^(yes|true|y|1)$/i.test(String(v==null?'':v).trim());
 const nDev=v=>{const s=txt(v);return /third|vendor|cots|package/i.test(s)?'Third-party':/house|internal|custom|bespoke/i.test(s)?'In-house':'Not classified'};
-const nCrit=v=>{const s=txt(v);return /critical|tier ?0|tier ?1|^1\b/i.test(s)?'Critical':/high|^2\b/i.test(s)?'High':/medium|moderate|^3\b/i.test(s)?'Medium':/low|^4\b/i.test(s)?'Low':''};
-const nVS=v=>{const s=txt(v);return /out of|not support|unsupported|no longer|end of (life|support)|retired/i.test(s)?'Out of support':/extended/i.test(s)?'Extended support':/support|current/i.test(s)?'Supported':''};
+const nCrit=v=>{const s=txt(v);return /non[- ]?critical|not critical/i.test(s)?'':/critical|tier ?0|tier ?1|^1\b/i.test(s)?'Critical':/high|^2\b/i.test(s)?'High':/medium|moderate|^3\b/i.test(s)?'Medium':/low|^4\b/i.test(s)?'Low':''};
+const nVS=v=>{const s=txt(v);return /out of|not support|unsupported|no longer|end of (life|support)|retired|\b(ended|expired|ceased|lapsed|discontinued)\b/i.test(s)?'Out of support':/extended/i.test(s)?'Extended support':/support|current/i.test(s)?'Supported':''};
 const nRA=v=>{const s=txt(v);return /approved|accepted/i.test(s)&&!/not /i.test(s)?'Approved':/pending|submitted|review/i.test(s)?'Pending':/not required|n\/a|none required/i.test(s)?'Not required':/none|rejected|declined/i.test(s)?'None':''};
 const slugOf=id=>String(id);
 /* ---------- load the Application CIs ---------- */
-let APPS=[],BYID={},FIELDS_FOUND=[],MAP={};
+let APPS=[],BYID=Object.create(null),FIELDS_FOUND=[],MAP={};
 async function listFields(project,wit){
   const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes/'+encodeURIComponent(wit)+'/fields?api-version=6.0');
   return (r.value||[]).map(f=>({name:f.name,referenceName:f.referenceName})).sort((a,b)=>a.name.localeCompare(b.name));
@@ -137,7 +140,7 @@ async function loadApps(settings){
       trl:g('trl'),rt:g('rt'),das:g('das'),rf:g('rf'),rs:g('rs'),desc:g('desc'),stack:g('stack'),
       deps:[],used:[],_rel:x.relations||[]};
   });
-  BYID={};APPS.forEach(a=>{BYID[a.id]=a});
+  BYID=Object.create(null);APPS.forEach(a=>{BYID[a.id]=a});
   /* "A's Predecessor = B" means A depends on B. Azure DevOps stores the matching Successor link on B. */
   const idOf=u=>{const m=/workItems\/(\d+)$/i.exec(String(u||''));return m?+m[1]:0};
   APPS.forEach(a=>{
