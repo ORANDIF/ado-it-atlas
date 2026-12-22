@@ -272,7 +272,8 @@ const normAcc=x=>{ if(typeof x==='string'&&x){ return {t:'u',n:x.slice(0,120),k:
 const accessList=()=>{ const a=state&&state.settings&&state.settings.access; return Array.isArray(a)?a.map(normAcc).filter(Boolean):[]; };
 const ctx=()=>{ try{ return window.VSS&&VSS.getWebContext?VSS.getWebContext():null; }catch(e){ return null; } };
 async function api(path,opts){ const c=ctx(); if(!c||!c.collection) throw new Error('no context'); const t=await VSS.getAccessToken(); const base=String(c.collection.uri).replace(/\/?$/,'/');
-  const res=await fetch(base+path,Object.assign({headers:{'Authorization':'Bearer '+t.token,'Content-Type':'application/json','Accept':'application/json'}},opts||{})); if(!res.ok) throw new Error('HTTP '+res.status); return res.json(); }
+  const h=Object.assign({'Authorization':'Bearer '+t.token,'Content-Type':'application/json','Accept':'application/json'},(opts&&opts.headers)||{});
+  const res=await fetch(base+path,Object.assign({},opts||{},{headers:h})); if(!res.ok){ let m=''; try{ m=String((await res.json()).message||''); }catch(e){} throw new Error('HTTP '+res.status+(m?': '+m.slice(0,160):'')); } return res.json(); }
 let accessState=null, accessErr=false, teamsCache=null;
 async function checkAccess(){
   const l=accessList(); accessErr=false; if(!l.length||!window.VSS){ accessState=true; return; }
@@ -1501,7 +1502,7 @@ const nmName=()=>{ const n=state&&state.settings&&state.settings.mapName; return
 const nmCol=c=>c.type==='Server'?1:c.type==='Hypervisor'?2:3;
 const NM_COLS=['Applications','Servers','Hosts','Storage and network'];
 const nmTone=h=>h==='ok'?'ok':h==='eol'?'crit':h==='unk'?'mute':'warn';
-const nmCanEdit=()=>{ if(state.demo||LIVE) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase())); };
+const nmCanEdit=()=>{ if(state.demo||(LIVE&&wiWriteIssue())) return false; const l=accessList(); if(!l.length||!window.VSS) return true; const u=me()||[]; return l.some(x=>x.t==='u'&&u.includes(x.k.toLowerCase())); };
 function nmAppHealth(a){ const hs=appCIs(a).map(n=>health(state.cis.find(c=>c.name===n))); if(!hs.length) return 'unk'; if(hs.includes('eol')) return 'eol'; if(hs.includes('seen')||hs.includes('soon')) return 'soon'; return hs.includes('ok')?'ok':'unk'; }
 function nmGraph(){
   const nodes=new Map(), edges=[], em=new Map(), byName=new Map(state.cis.map(c=>[c.name,c]));
@@ -1609,7 +1610,7 @@ function nmDrawer(){
     head='<div class="nm-dk">Application</div><h2>'+esc(a.name)+'</h2>';
     det=nmKv('Business service',esc(a.service||'—'))+nmKv('Criticality',critPill(a.crit))+nmKv('Support status',pill(HPILL[h],HLABEL[h]))+nmKv('Owner',esc(a.owner||'—'))+nmKv('Tier',esc(a.tier||'—'))+nmKv('Data class',esc(a.dataClass||'—'))+nmKv('RTO',esc(a.rto||'—'))+nmKv('State',statePill(a.state))+nmKv('Last attested',/^\d{4}-\d{2}-\d{2}$/.test(a.attested||'')?fd(a.attested):esc(a.attested||'—'))+nmKv('Code',esc(a.code||'—'));
     if(NM.edit){ con='<h3>Servers and devices</h3>'+a.comps.map(cp=>['prod','dr'].map(env=>(cp.items[env]||[]).map(nm=>'<div class="nm-ed"><span>'+esc(nm)+'</span><small>'+esc(cp.name)+' · '+env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(a.id)+'" data-comp="'+esc(cp.id)+'" data-env="'+env+'" data-ci="'+esc(nm)+'">Remove</button></div>').join('')).join('')).join('')+
-      '<h3>Add a device</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(cp.name)+'</option>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input class="inp" id="nm-m-ci" list="nm-dl" placeholder="Type a CI name" autocomplete="off"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
+      '<h3>Add a device</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+(LIVE?TIERS.map(k=>({id:k,name:TL[k]})):a.comps).map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(cp.name)+'</option>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input class="inp" id="nm-m-ci" list="nm-dl" placeholder="Type a CI name" autocomplete="off"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
     else con='<h3>Runs on</h3>'+(L.out.map(l=>nmLi(l,nmLabel(l.e))).join('')||'<p class="muted">No servers or devices mapped.</p>');
   } else { const c=n.ci, h=health(c), used=mappedTo(c.name);
     head='<div class="nm-dk">'+esc(c.type)+'</div><h2>'+esc(c.name)+'</h2>';
@@ -1620,10 +1621,10 @@ function nmDrawer(){
       '<label class="nm-fl">Stored on<select class="inp" id="nm-e-storage">'+nmOptions(['Storage'],c.storage||'')+'</select></label>'+
       '<div class="gap" style="margin-top:8px"><button class="btn primary" data-act="nm-save">Save connections</button></div>'+
       '<h3>Applications using it</h3>'+(used.map(u=>'<div class="nm-ed"><span>'+esc(u.app.name)+'</span><small>'+esc(u.comp.name)+' · '+u.env.toUpperCase()+'</small><button class="btn" data-act="nm-unmap" data-app="'+esc(u.app.id)+'" data-comp="'+esc(u.comp.id)+'" data-env="'+u.env+'" data-ci="'+esc(c.name)+'">Remove</button></div>').join('')||'<p class="muted">None.</p>')+
-      '<h3>Add to an application</h3><div class="nm-add"><select class="inp" id="nm-m-comp">'+state.apps.slice(0,2000).map(a=>'<optgroup label="'+esc(a.name)+'">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(a.name+' · '+cp.name)+'</option>').join('')+'</optgroup>').join('')+'</select><select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input type="hidden" id="nm-m-ci" value="'+esc(c.name)+'"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
+      '<h3>Add to an application</h3><div class="nm-add">'+nmCiSel()+'<select class="inp" id="nm-m-env"><option value="prod">Prod</option><option value="dr">DR</option></select><input type="hidden" id="nm-m-ci" value="'+esc(c.name)+'"><button class="btn primary" data-act="nm-map">Add</button></div>'; }
     else con='<h3>Depends on</h3>'+(L.out.map(l=>nmLi(l,l.e.rel)).join('')||'<p class="muted">Nothing recorded.</p>')+'<h3>Used by</h3>'+(L.inn.map(l=>nmLi(l,l.e.rel==='app'?nmLabel(l.e):l.e.rel)).join('')||'<p class="muted">Nothing depends on this item.</p>'); }
   const tabs='<div class="nm-tabs"><button class="'+(NM.tab==='d'?'on':'')+'" data-act="nm-tab" data-v="d">Details</button><button class="'+(NM.tab==='c'?'on':'')+'" data-act="nm-tab" data-v="c">Connections</button></div>';
-  const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(LIVE?'Read-only: the data comes from work items.':state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
+  const foot=NM.tab==='c'?(can?'<div class="gap" style="margin-top:14px"><button class="btn'+(NM.edit?'':' primary')+'" data-act="nm-edit">'+(NM.edit?'Done editing':'Edit connections')+'</button></div>':'<p class="muted hlp" style="margin-top:14px">'+(LIVE&&wiWriteIssue()?'Read-only: '+wiWriteIssue()+'.':state.demo?'Clear the sample data to edit connections.':'Editing is limited to people on the Access list.')+'</p>'):'';
   d.innerHTML='<div class="nm-dh"><div>'+head+'</div><button class="btn nm-x" data-act="nm-close" aria-label="Close">×</button></div>'+tabs+(NM.tab==='d'?'<div class="nm-body">'+det+'</div>':'<div class="nm-body">'+con+foot+'</div>');
   d.hidden=false; d.scrollTop=0; document.body.classList.add('nm-open'); requestAnimationFrame(nmPaint);
 }
@@ -1715,33 +1716,33 @@ async function wiLoad(cfg){
   const byId=new Map(), cName=new Map(), aName=new Map();
   cis.forEach(c=>{ byId.set(String(c.wi),{ci:c}); cName.set(c.name.toLowerCase(),{ci:c}); }); apps.forEach(a=>{ byId.set(String(a.wi),{app:a}); aName.set(a.name.toLowerCase(),{app:a}); });
   const find=s=>{ s=String(s||'').trim(); if(/^#?\d+$/.test(s)){ const r=byId.get(s.replace('#','')); if(r) return r; } const k=s.toLowerCase(); return cName.get(k)||aName.get(k)||null; };
-  let links=0, skipped=0; const unresolved=[];
+  let links=0, skipped=0; const unresolved=[], rels=[];
   R.filter(live).forEach(w=>{
     const f=find(mv('rel',w,'from')), t=find(mv('rel',w,'to'));
     if(!f||!t){ unresolved.push('#'+w.id); return; }
-    if(f.app&&t.ci){ const tier=wiTier(mv('rel',w,'tier')), env=/dr/i.test(mv('rel',w,'env'))?'dr':'prod'; let cp=f.app.comps.find(c=>c.tier===tier); if(!cp){ cp={id:tier,tier,name:TL[tier],tech:'',port:'',items:{prod:[],dr:[]}}; f.app.comps.push(cp); } if(!cp.items[env].includes(t.ci.name)) cp.items[env].push(t.ci.name); links++; }
-    else if(f.ci&&t.ci){ const rel=wiNorm(mv('rel',w,'relation')), fld=rel==='runson'?'host':rel==='connectedto'?'switch':rel==='storedon'?'storage':''; if(fld){ f.ci[fld]=t.ci.name; links++; } else skipped++; }
+    if(f.app&&t.ci){ const tier=wiTier(mv('rel',w,'tier')), env=/dr/i.test(mv('rel',w,'env'))?'dr':'prod'; let cp=f.app.comps.find(c=>c.tier===tier); if(!cp){ cp={id:tier,tier,name:TL[tier],tech:'',port:'',items:{prod:[],dr:[]}}; f.app.comps.push(cp); } if(!cp.items[env].includes(t.ci.name)) cp.items[env].push(t.ci.name); links++; rels.push({id:w.id,kind:'app',a:f.app.id,b:t.ci.id,tier,env}); }
+    else if(f.ci&&t.ci){ const rel=wiNorm(mv('rel',w,'relation')), fld=rel==='runson'?'host':rel==='connectedto'?'switch':rel==='storedon'?'storage':''; if(fld){ f.ci[fld]=t.ci.name; links++; rels.push({id:w.id,kind:'ci',a:f.ci.id,b:t.ci.id,fld}); } else skipped++; }
     else skipped++;
   });
   apps.forEach(a=>a.comps.sort((x,y)=>TIERS.indexOf(x.tier)-TIERS.indexOf(y.tier)));
   cis.forEach(c=>{ if(c.type==='Server') c.kind=c.host?'VM':'Physical'; });
-  return {cis,apps,stats:Object.assign(stats,{apps:apps.length,cis:cis.length,rels:R.filter(live).length,links,skipped,unresolved})};
+  return {cis,apps,rels,stats:Object.assign(stats,{apps:apps.length,cis:cis.length,rels:R.filter(live).length,links,skipped,unresolved})};
 }
 async function wiBoot(){
   WIERR='';
   try{
     const r=await wiLoad(wiCfg()), keep=LIVE?LIVE.keep:{cis:state.cis,apps:state.apps,nextId:state.nextId,importLog:state.importLog,demo:state.demo,stash:state.stash};
-    LIVE={keep,stats:r.stats}; state.cis=r.cis; state.apps=r.apps; state.demo=false; delete state.stash; ui.app=(state.apps[0]||{}).id||'';
+    LIVE={keep,stats:r.stats,rels:r.rels}; state.cis=r.cis; state.apps=r.apps; state.demo=false; delete state.stash; ui.app=(state.apps[0]||{}).id||'';
   }catch(e){ if(LIVE){ state.cis=LIVE.keep.cis; state.apps=LIVE.keep.apps; state.demo=LIVE.keep.demo; if(LIVE.keep.stash) state.stash=LIVE.keep.stash; LIVE=null; } WIERR=String((e&&e.message)||e).slice(0,160); }
   WILOAD=false; render();
 }
 function wiBox(){
   if(WIERR) return '<div class="demobox">Could not load work items ('+esc(WIERR)+'). Showing the saved data instead.<button class="btn" data-act="wi-reload">Try again</button></div>';
-  if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs, <b>'+s.links+'</b> links. Read-only for now.<button class="btn" data-act="wi-reload">Reload</button></div>'; }
+  if(LIVE){ const s=LIVE.stats; return '<div class="demobox wibox">Live from work items: <b>'+s.apps+'</b> applications, <b>'+s.cis+'</b> CIs, <b>'+s.links+'</b> links. '+(wiWriteIssue()?'Read-only for now.':'Edits in IT NeuroMap are saved to work items.')+'<button class="btn" data-act="wi-reload">Reload</button></div>'; }
   return '';
 }
-const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|imp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|nm-save|nm-unmap|nm-map|nm-edit|edit-map|inv-unm)$/;
-const WI_LOCK='Read-only while IT ATLAS reads from work items. Change the work item, then reload.';
+const WI_BLOCK=/^(app-(new|edit|save|del|del-ask)|aimp-apply|imp-apply|tier-add|tier-rm|edit-flow|flow-save|flow-del|drop-armed|arm|add-item|rm-item|add-flow|rm-flow|add-comp|rm-comp|bulk|edit-map|inv-unm)$/;
+const WI_LOCK='Read-only here while IT ATLAS reads from work items. Edit the work item, or use IT NeuroMap, then reload.';
 /* settings tab */
 async function wiProjects(){ const r=await api('_apis/projects?$top=500&api-version=6.0'); WS.projects=(r.value||[]).map(p=>p.name).sort((a,b)=>a.localeCompare(b)); }
 async function wiTypeList(project){ const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes?api-version=6.0'); WS.types=(r.value||[]).filter(x=>!x.isDisabled).map(x=>x.name).sort((a,b)=>a.localeCompare(b));
@@ -1801,6 +1802,68 @@ document.addEventListener('change',async e=>{
     else if(t.classList.contains('wi-f')){ const g=t.dataset.g, k=t.dataset.k; wiSet(c=>{ if(t.value&&REFN.test(t.value)) c.map[g][k]=t.value; else delete c.map[g][k]; }); }
   }catch(err){ WS.err='Could not read from Azure DevOps ('+String((err&&err.message)||err).slice(0,100)+').'; wiRerender(); }
 });
+
+
+/* ---------- write-back to work items (IT NeuroMap edits) ---------- */
+let WRITING=false;
+const WI_REL={host:'Runs on',switch:'Connected to',storage:'Stored on'};
+const WI_TIERLAB=k=>k==='client'?'Client':TL[k];
+function wiWriteIssue(){ const c=wiCfg(); if(!c.types.rel) return 'choose the CI Relationship type on the Work items tab'; const m=c.map.rel, miss=[['from','From CI'],['to','To CI'],['relation','Relation type'],['tier','Tier'],['env','Environment']].filter(x=>!m[x[0]]).map(x=>x[1]); return miss.length?'map these CI Relationship fields on the Work items tab: '+miss.join(', '):''; }
+function nmCiSel(){
+  if(LIVE) return '<select class="inp" id="nm-m-app">'+state.apps.slice(0,2000).map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('')+'</select><select class="inp" id="nm-m-tier">'+TIERS.map(k=>'<option value="'+k+'">'+esc(TL[k])+'</option>').join('')+'</select>';
+  return '<select class="inp" id="nm-m-comp">'+state.apps.slice(0,2000).map(a=>'<optgroup label="'+esc(a.name)+'">'+a.comps.map(cp=>'<option value="'+esc(a.id+'|'+cp.id)+'">'+esc(a.name+' · '+cp.name)+'</option>').join('')+'</optgroup>').join('')+'</select>';
+}
+const wiPatchHdr={'Content-Type':'application/json-patch+json'};
+async function wiCreateRel(o){
+  const c=wiCfg(), m=c.map.rel, base=String(ctx().collection.uri).replace(/\/?$/,'/');
+  const title=(o.from.name+' → '+o.to.name+(o.tier?' ('+TL[o.tier]+', '+o.env.toUpperCase()+')':' ('+o.relation+')')).slice(0,250);
+  const ops=[{op:'add',path:'/fields/System.Title',value:title},{op:'add',path:'/fields/'+m.from,value:String(o.from.wi)},{op:'add',path:'/fields/'+m.to,value:String(o.to.wi)},{op:'add',path:'/fields/'+m.relation,value:o.relation}];
+  if(o.tier){ ops.push({op:'add',path:'/fields/'+m.tier,value:WI_TIERLAB(o.tier)}); ops.push({op:'add',path:'/fields/'+m.env,value:o.env==='dr'?'DR':'Prod'}); }
+  [o.from,o.to].forEach(x=>ops.push({op:'add',path:'/relations/-',value:{rel:'System.LinkTypes.Related',url:base+'_apis/wit/workItems/'+x.wi,attributes:{comment:'IT ATLAS'}}}));
+  const r=await api(encodeURIComponent(c.project)+'/_apis/wit/workitems/$'+encodeURIComponent(c.types.rel)+'?api-version=6.0',{method:'POST',headers:wiPatchHdr,body:JSON.stringify(ops)});
+  return r.id;
+}
+async function wiClose(id){ await api('_apis/wit/workitems/'+id+'?api-version=6.0',{method:'PATCH',headers:wiPatchHdr,body:JSON.stringify([{op:'add',path:'/fields/System.State',value:'Closed'}])}); }
+const wiErr=e=>{ const m=String((e&&e.message)||e); return /HTTP 40[13]/.test(m)?m+'. You may need to allow IT ATLAS to change work items (re-consent) or you lack permission on this project.':m; };
+const nmOrig={save:acts['nm-save'],unmap:acts['nm-unmap'],map:acts['nm-map']};
+function nmLiveRun(fn,okMsg){
+  if(WRITING) return; WRITING=true; toast('Saving to work items…');
+  return fn().then(()=>nmSave(okMsg),e=>{ nmSave(); toast('Could not save: '+wiErr(e)); }).finally(()=>{ WRITING=false; });
+}
+acts['nm-save']=()=>{
+  if(!LIVE) return nmOrig.save(); if(!nmCanEdit()) return;
+  const n=NM.v.nodes.get(NM.sel); if(!n||!n.ci) return; const c=n.ci, want={host:$('#nm-e-host').value,switch:$('#nm-e-switch').value,storage:$('#nm-e-storage').value};
+  const ch=['host','switch','storage'].filter(f=>(c[f]||'')!==want[f]); if(!ch.length){ toast('No changes.'); return; }
+  return nmLiveRun(async()=>{
+    for(const f of ch){
+      for(const r of LIVE.rels.filter(r=>r.kind==='ci'&&r.a===c.id&&r.fld===f)){ await wiClose(r.id); LIVE.rels.splice(LIVE.rels.indexOf(r),1); }
+      c[f]='';
+      if(want[f]){ const t=state.cis.find(x=>x.name===want[f]); if(!t) throw new Error('No CI named '+want[f]); const id=await wiCreateRel({from:c,to:t,relation:WI_REL[f]}); LIVE.rels.push({id,kind:'ci',a:c.id,b:t.id,fld:f}); c[f]=t.name; }
+    }
+    if(c.type==='Server') c.kind=c.host?'VM':'Physical';
+  },'Saved to work items.');
+};
+acts['nm-unmap']=t=>{
+  if(!LIVE) return nmOrig.unmap(t); if(!nmCanEdit()) return;
+  const a=state.apps.find(x=>x.id===t.dataset.app), cp=a&&a.comps.find(x=>x.id===t.dataset.comp), env=t.dataset.env, ci=state.cis.find(x=>x.name===t.dataset.ci); if(!cp||!ci||!['prod','dr'].includes(env)) return;
+  return nmLiveRun(async()=>{
+    for(const r of LIVE.rels.filter(r=>r.kind==='app'&&r.a===a.id&&r.b===ci.id&&r.tier===cp.tier&&r.env===env)){ await wiClose(r.id); LIVE.rels.splice(LIVE.rels.indexOf(r),1); }
+    cp.items[env]=cp.items[env].filter(x=>x!==ci.name);
+  },'Removed. The relationship work item was closed.');
+};
+acts['nm-map']=()=>{
+  if(!LIVE) return nmOrig.map(); if(!nmCanEdit()) return;
+  let aid,tier; const cv=$('#nm-m-comp'); if(cv){ [aid,tier]=cv.value.split('|'); } else { aid=($('#nm-m-app')||{}).value; tier=($('#nm-m-tier')||{}).value; }
+  const env=$('#nm-m-env').value, name=($('#nm-m-ci').value||'').trim(), a=state.apps.find(x=>x.id===aid), ci=state.cis.find(c=>c.name===name);
+  if(!a||!TIERS.includes(tier)||!['prod','dr'].includes(env)) return toast('Choose an application and tier.'); if(!ci) return toast('No CI named "'+name+'". Pick one from the list.');
+  let cp=a.comps.find(c=>c.tier===tier); if(cp&&cp.items[env].includes(ci.name)) return toast('Already mapped there.');
+  return nmLiveRun(async()=>{
+    const id=await wiCreateRel({from:a,to:ci,relation:'Runs on',tier,env});
+    LIVE.rels.push({id,kind:'app',a:a.id,b:ci.id,tier,env});
+    if(!cp){ cp={id:tier,tier,name:TL[tier],tech:'',port:'',items:{prod:[],dr:[]}}; a.comps.push(cp); a.comps.sort((x,y)=>TIERS.indexOf(x.tier)-TIERS.indexOf(y.tier)); }
+    cp.items[env].push(ci.name);
+  },'Saved to work items.');
+};
 
 /* ---------- boot ---------- */
 function boot(d){
