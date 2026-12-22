@@ -1,7 +1,7 @@
 /* IT ATLAS user interface. Read only. */
 /* ================= Apple HIG style UI layer ================= */
 /* tiny observable store: views subscribe, actions only call set() */
-const Store=(()=>{let s={q:'',type:''},subs=new Set();return {get:()=>s,set:p=>{s=Object.assign({},s,p);subs.forEach(f=>f(s))},sub:f=>subs.add(f)}})();
+const Store=(()=>{let s={q:'',type:'',mdir:'both',mdepth:2,zoom:'fit'},subs=new Set();return {get:()=>s,set:p=>{s=Object.assign({},s,p);subs.forEach(f=>f(s))},sub:f=>subs.add(f)}})();
 let FILTER=null;
 const gl=(n,col)=>'<span class="g" style="background:'+col+'">'+ic(n)+'</span>';
 const STP={'Out of support':'r','Extended support':'o','Ends within 12 months':'y','Vendor supported':'g','Not applicable':'n','Not assessed':'n'};
@@ -53,7 +53,7 @@ const kvr=(k,v)=>'<div class="kvr"><span>'+k+'</span><b>'+v+'</b></div>';
 function vApp(a){
   const ub=usedBy(a),dp=dependsOn(a),wr=why(a);
   const tbl=l=>l.length?'<table class="bt"><tbody>'+l.map(b=>'<tr class="clk" data-do="app:'+b.slug+'" tabindex="0"><td>'+RPILL(b)+'</td><td><b>'+esc(b.name)+'</b><small class="sb">'+esc(b.unit)+'</small></td><td>'+pillC(b)+'</td><td class="chc">'+ic('chev','ch')+'</td></tr>').join('')+'</tbody></table>':null;
-  let h=pageHead(esc(a.name),esc(a.unit)+' · Owner '+esc(a.owner)+(a.vendor?' · '+esc(a.vendor):''),'','<button class="crumbs" data-do="back">'+ic('back')+'Applications</button>');
+  let h=pageHead(esc(a.name),esc(a.unit)+(a.owner?' · Owner '+esc(a.owner):'')+(a.vendor?' · '+esc(a.vendor):''),'<button class="cbtn fill" data-do="map:'+a.slug+'">'+ic('graph')+'Dependencies</button>','<button class="crumbs" data-do="back">'+ic('back')+'Applications</button>');
   h+='<div class="chipsrow">'+RPILL(a)+pillC(a)+pillT(a)+'</div>';
   h+=wr.length?'<div class="banner"><span class="tint-r">'+ic('warn')+'</span><div><b>Needs attention</b>'+wr.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div></div>':'<div class="banner ok"><span class="tint-g">'+ic('check')+'</span><div><b>No issues found</b><div>Support, risk acceptance and recertification all look fine.</div></div></div>';
   h+='<div class="bk">'+[[dp.length,'Depends on','Applications it needs'],[ub.length,'Used by','Applications that need it'],[depSys(a),'Affected if it fails','Direct and indirect'],[depCrit(a),'Critical among them','Rated Critical']].map(([n,l,s])=>'<div class="bkc"><b>'+n+'</b><span>'+l+'</span><small>'+s+'</small></div>').join('')+'</div>';
@@ -104,16 +104,50 @@ function overviewBody(){
   h+='<div class="kgrid"><section class="hero3"><div class="h3t">Application governance score</div><div class="h3n"><b data-count="'+health+'">0</b><span>%</span></div><div class="h3s">'+(n-need)+' of '+n+' Application CIs compliant with lifecycle policy</div><div class="h3m">'+[['Lifecycle compliance',health],['Risk acceptance coverage',cov],['Recertification current',Math.round((n-APPS.filter(recertLate).length)/N*100)]].map(m=>'<div><span>'+m[0]+'</span><em>'+m[1]+'%</em><i><u style="width:'+m[1]+'%"></u></i></div>').join('')+'</div><div class="h3f"><div><b>'+n+'</b><span>Total CIs</span></div><div><b>'+APPS.filter(a=>a.dev==='Third-party').length+'</b><span>Vendor</span></div><div><b>'+APPS.filter(a=>a.dev==='In-house').length+'</b><span>In-house</span></div><div><b>'+need+'</b><span>Actions due</span></div></div></section>'+
     kcard('Out of support','Out of support','var(--red)',supCount('Out of support'),n,'applications')+kcard('Extended support','Extended support','var(--orange)',supCount('Extended support'),n,'applications')+kcard('Ends within 12 months','Ends within 12 months','var(--yellow)',supCount('Ends within 12 months'),n,'applications')+kcard('Vendor supported','Vendor supported','var(--green)',supCount('Vendor supported'),n,'applications')+kcard('Not applicable','In-house','var(--gray)',supCount('Not applicable'),n,'applications')+kcard('Not assessed','Not assessed','var(--silver)',supCount('Not assessed'),n,'applications')+'</div>';
   h+='<div class="bgrid x1"><section class="bp b8"><div class="bph"><b>Needs your attention</b><span>highest priority first</span><span class="spacer"></span><button class="lnk" data-do="card:oos">View all '+top.length+'</button></div><table class="bt"><thead><tr><th>Support</th><th>Application</th><th>Criticality</th><th>Why</th><th class="num">Used by</th></tr></thead><tbody>'+(top.slice(0,8).map(a=>'<tr class="clk" data-do="app:'+a.slug+'" tabindex="0"><td>'+RPILL(a)+'</td><td><b>'+esc(a.name)+'</b><small class="sb">'+esc(a.unit)+'</small></td><td>'+pillC(a)+'</td><td class="m why">'+esc(why(a)[0]||'')+'</td><td class="num">'+(depSys(a)?'<span class="up">'+depSys(a)+'</span>':'<span class="m">—</span>')+'</td></tr>').join('')||'<tr><td colspan="5" class="m" style="padding:22px">Nothing needs a decision in this view.</td></tr>')+'</tbody></table></section>';
-  h+='<div class="b4 stk"><section class="bp"><div class="bph"><b>Blast radius</b><span>applications affected if it fails</span></div><div class="hb">'+(dep.map(a=>'<button class="hrow br" data-do="app:'+a.slug+'"><span>'+esc(a.name)+'</span><span class="trk"><i style="width:'+(depSys(a)/mxd*100)+'%;background:'+STC[support(a)]+'"></i></span><b>'+depSys(a)+'</b><small>'+depCrit(a)+' critical</small></button>').join('')||'<p class="bnote" style="padding:12px 0">No recorded dependencies in this view.</p>')+'</div></section>';
+  h+='<div class="b4 stk"><section class="bp"><div class="bph"><b>Blast radius</b><span>applications affected if it fails</span><span class="spacer"></span><button class="lnk" data-do="go:#map">Open map</button></div><div class="hb">'+(dep.map(a=>'<button class="hrow br" data-do="app:'+a.slug+'"><span>'+esc(a.name)+'</span><span class="trk"><i style="width:'+(depSys(a)/mxd*100)+'%;background:'+STC[support(a)]+'"></i></span><b>'+depSys(a)+'</b><small>'+depCrit(a)+' critical</small></button>').join('')||'<p class="bnote" style="padding:12px 0">No recorded dependencies in this view.</p>')+'</div></section>';
   h+='<section class="bp"><div class="bph"><b>Governance</b><span>things to tidy up</span></div><div class="lst fill" style="padding:4px 10px">'+gov.map(([id,l])=>row({d:'card:'+id,t:l,r:'<span class="v">'+countBy(CARDS.find(c=>c.id===id).f)+'</span>'})).join('')+'<button class="row tap ng" data-do="orph"><span class="t"><b>No dependencies recorded</b><small>Neither depends on nor used by</small></span><span class="v">'+orph.length+'</span>'+ic('chev','ch')+'</button></div></section></div></div>';
   h+='<div class="bgrid x2"><section class="bp b7"><div class="bph"><b>Risk matrix</b><span>criticality by support status · select a cell to see what is in it</span></div><div id="mxpanel" class="mxp">'+mxPanelHTML()+'</div></section><section class="bp b5"><div class="bph"><b>When vendor support ends</b><span>third-party applications</span></div><div class="bcols">'+bs.map(b=>'<button class="bc" data-do="eos:'+b.id+'" aria-label="'+b.l+': '+b.n+'"><b>'+b.n+'</b><span class="bw"><i class="bar" style="background:'+b.c+'" data-h="'+Math.round(b.n/mx*100)+'"></i></span><span class="bl">'+b.l+'</span></button>').join('')+'</div></section></div>';
   return h;
 }
 
+/* ---------- Dependencies map ---------- */
+function rounded(pts,r){let d='M'+pts[0][0]+' '+pts[0][1];for(let i=1;i<pts.length-1;i++){const p=pts[i-1],c=pts[i],n=pts[i+1],l1=Math.hypot(c[0]-p[0],c[1]-p[1]),l2=Math.hypot(n[0]-c[0],n[1]-c[1]),rr=Math.min(r,l1/2,l2/2);if(rr<1){d+='L'+c[0]+' '+c[1];continue}const a=[c[0]+(p[0]-c[0])/l1*rr,c[1]+(p[1]-c[1])/l1*rr],z=[c[0]+(n[0]-c[0])/l2*rr,c[1]+(n[1]-c[1])/l2*rr];d+='L'+a[0]+' '+a[1]+'Q'+c[0]+' '+c[1]+' '+z[0]+' '+z[1]}const l=pts[pts.length-1];return d+'L'+l[0]+' '+l[1]}
+function vMap(a){
+  const s=Store.get(),mdir=s.mdir,mdepth=s.mdepth;
+  const lv=f=>{const seen=new Set([a.id]),out=[];let cur=[a];for(let d=0;d<mdepth;d++){const nx=[];cur.forEach(x=>f(x).forEach(b=>{if(!seen.has(b.id)){seen.add(b.id);nx.push(b)}}));if(!nx.length)break;nx.sort((p,q)=>p.name.localeCompare(q.name));out.push(nx);cur=nx}return out};
+  const up=mdir==='down'?[]:lv(usedBy),dn=mdir==='up'?[]:lv(dependsOn),cols=[],labels=[];
+  up.slice().reverse().forEach((l,i)=>{cols.push(l);labels.push(up.length-i===1?'Used by':'Used by · step '+(up.length-i))});cols.push([a]);labels.push('Selected');dn.forEach((l,i)=>{cols.push(l);labels.push(i===0?'Depends on':'Depends on · step '+(i+1))});
+  const W=240,H=58,GX=150,GY=18,PX=28,PY=56,pos={},colOf={};
+  cols.forEach((l,c)=>l.forEach((n,r)=>{pos[n.id]={x:PX+c*(W+GX),y:PY+r*(H+GY)};colOf[n.id]=c}));
+  const boxBottom=PY+Math.max(...cols.map(c=>c.length))*(H+GY),edges=[];
+  Object.keys(pos).forEach(n=>BYID[n].deps.forEach(m=>{if(pos[m]&&colOf[n]<colOf[m])edges.push({f:n,t:m,c1:colOf[n],c2:colOf[m]})}));
+  /* each gutter gets its own vertical lane per edge, so lines never share a track or cross a box */
+  const lanes={};edges.forEach(e=>{[e.c1,e.c2-1].forEach(g=>{(lanes[g]=lanes[g]||[]).push(e)})});
+  Object.keys(lanes).forEach(g=>lanes[g].sort((p,q)=>pos[p.f].y-pos[q.f].y||pos[p.t].y-pos[q.t].y));
+  edges.forEach(e=>{const ga=lanes[e.c1],gb=lanes[e.c2-1];const stepA=Math.min(14,(GX-44)/Math.max(ga.length,1)),stepB=Math.min(14,(GX-44)/Math.max(gb.length,1));e.xa=PX+e.c1*(W+GX)+W+22+ga.indexOf(e)*stepA;e.xb=PX+(e.c2-1)*(W+GX)+W+22+gb.indexOf(e)*stepB});
+  const skips=edges.filter(e=>e.c2-e.c1>1);skips.forEach((e,i)=>{e.ly=boxBottom+10+i*10});
+  const width=PX*2+cols.length*W+(cols.length-1)*GX,height=boxBottom+(skips.length?skips.length*10+22:12);
+  const paths=edges.map(e=>{const x1=pos[e.f].x+W,y1=pos[e.f].y+H/2,x2=pos[e.t].x,y2=pos[e.t].y+H/2;let pts;
+    if(e.c2-e.c1===1){pts=Math.abs(y1-y2)<1?[[x1,y1],[x2-3,y2]]:[[x1,y1],[e.xa,y1],[e.xa,y2],[x2-3,y2]]}
+    else pts=[[x1,y1],[e.xa,y1],[e.xa,e.ly],[e.xb,e.ly],[e.xb,y2],[x2-3,y2]];
+    return '<path class="e" data-f="'+esc(e.f)+'" data-t="'+esc(e.t)+'" d="'+rounded(pts,9)+'" fill="none" stroke="var(--blue)" stroke-opacity=".5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ar)"/>'}).join('');
+  const z=s.zoom;
+  return '<button class="crumbs" data-do="app:'+a.slug+'">'+ic('back')+esc(a.name)+'</button><div class="top"><h1 class="large" id="lt">Dependencies</h1></div><p class="subt">Arrows point from an application to the one it depends on. Hover a box to follow its lines, select it to re-centre.</p><div class="fbar"><div class="cbx" id="cbx"><span class="cbi">'+ic('search')+'</span><input id="mpick" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cbl" autocomplete="off" spellcheck="false" placeholder="Type to find an application" value="'+esc(a.name)+'" data-cur="'+esc(a.name)+'"><span class="cbn">'+APPS.length+' apps</span><div class="cbl" id="cbl" role="listbox" hidden></div></div><div class="seg" role="group" aria-label="Direction">'+[['both','Both'],['up','Used by'],['down','Depends on']].map(([k,l])=>'<button data-do="mdir:'+k+'" class="'+(mdir===k?'on':'')+'">'+l+'</button>').join('')+'</div><div class="seg" role="group" aria-label="Steps">'+[1,2,3].map(n=>'<button data-do="mdepth:'+n+'" class="'+(mdepth===n?'on':'')+'">'+n+(n===1?' step':' steps')+'</button>').join('')+'</div><span class="spacer"></span><div class="zoom" role="group" aria-label="Zoom"><button data-do="zoom:out" aria-label="Zoom out">−</button><button data-do="zoom:fit" aria-label="Fit to width">Fit</button><button data-do="zoom:in" aria-label="Zoom in">+</button></div></div>'+
+  '<div class="mapwrap" id="mapwrap"><div class="mapz" id="mapz" data-w="'+width+'" data-h="'+height+'"><div class="mapin" id="mapin" style="width:'+width+'px;height:'+height+'px"><svg width="'+width+'" height="'+height+'" aria-hidden="true"><defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L8 4.5L0 9z" fill="var(--blue)" fill-opacity=".8"/></marker></defs>'+paths+'</svg>'+cols.map((c,i)=>'<div class="mh" style="left:'+(PX+i*(W+GX))+'px">'+labels[i]+'</div>').join('')+cols.map(c=>c.map(n=>'<button class="mn'+(n===a?' foc':'')+'" data-n="'+n.id+'" style="left:'+pos[n.id].x+'px;top:'+pos[n.id].y+'px;--c:'+STC[support(n)]+'" data-do="mapc:'+n.slug+'"><b>'+esc(n.name)+'</b><small>'+esc(support(n))+' · '+esc(n.crit||'Not set')+'</small></button>').join('')).join('')+'</div></div></div>'+(cols.length===1?'<p class="subt" style="margin-top:12px">No recorded dependencies in this direction.</p>':'');
+}
+function applyZoom(){
+  const z=$('#mapz'),w=$('#mapwrap');if(!z||!w)return;const W=+z.dataset.w,H=+z.dataset.h;let k=Store.get().zoom;
+  const fit=Math.max(.3,Math.min(1.25,(w.clientWidth-2)/W));window.__fitz=fit;if(k==='fit')k=fit;
+  w.classList.toggle('isfit',Store.get().zoom==='fit');document.querySelectorAll('.zoom [data-do="zoom:fit"]').forEach(b=>b.classList.toggle('on',Store.get().zoom==='fit'));
+  $('#mapin').style.transform='scale('+k+')';z.style.width=(W*k)+'px';z.style.height=(H*k)+'px';
+}
+addEventListener('resize',applyZoom);if(window.ResizeObserver)new ResizeObserver(()=>applyZoom()).observe(document.body);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(applyZoom);
+
 /* ---------- branding, shell and routing ---------- */
 let BR=Object.assign({},DEF_SETTINGS.brand);
 const brandMark=()=>'<span class="logo"'+(BR.logo?' style="background:none;box-shadow:none"':' style="background:linear-gradient(145deg,'+BR.accent+'cc,'+BR.accent+')"')+'>'+(BR.logo?'<img src="'+BR.logo+'" alt="">':ic('graph'))+'</span>';
-const NV=[['overview','Overview','house'],['apps','Applications','list']];
+const defaultMapApp=()=>APPS.slice().sort((a,b)=>affected(b).n-affected(a).n||a.name.localeCompare(b.name))[0];
+const NV=[['overview','Overview','house'],['apps','Applications','list'],['map','Dependencies','graph']];
 function shell(r){
   $('#side').innerHTML='<div class="brand">'+brandMark()+'<b id="bname">'+esc(BR.name)+'</b></div><div class="seg2" role="navigation">'+NV.map(([k,l,i])=>'<a class="nav press'+(r===k?' on':'')+'" href="#'+k+'" data-nav="'+k+'">'+ic(i)+l+'</a>').join('')+'</div><span class="spacer"></span><label class="search tb">'+ic('search')+'<input id="gq" type="search" placeholder="Search applications" aria-label="Search applications"></label><button class="cbtn" data-do="refresh" aria-label="Refresh">'+ic('redo')+'</button>';
   $('#tabs').innerHTML=NV.map(([k,l,i])=>'<a href="#'+k+'" class="'+(r===k?'on':'')+'">'+ic(i)+l+'</a>').join('');
@@ -121,15 +155,17 @@ function shell(r){
 function route(){
   const h=location.hash.slice(1)||'overview';let r=h,html;
   if(h.startsWith('app-')&&BYID[h.slice(4)]){r='apps';html=vApp(BYID[h.slice(4)])}
+  else if(h.startsWith('map-')&&BYID[h.slice(4)]){r='map';html=vMap(BYID[h.slice(4)])}
+  else if(h==='map'){r='map';html=vMap(defaultMapApp())}
   else if(h==='apps'){html=vApps()}
   else{r='overview';html=vOverview()}
   shell(r);
   const old=$('#page'),np=document.createElement('div');np.className='page';np.id='page';np.innerHTML=html;
   const swap=()=>{old.replaceWith(np);post(h)};
-  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches)document.startViewTransition(swap);else swap();
+  if(document.startViewTransition&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const t=document.startViewTransition(swap);['ready','finished','updateCallbackDone'].forEach(k=>t[k]&&t[k].catch(()=>{}))}else swap();
 }
 function post(h){
-  window.scrollTo(0,0);
+  window.scrollTo(0,0);applyZoom();
   if(h==='apps')drawList();
   requestAnimationFrame(()=>setTimeout(()=>{
     document.querySelectorAll('.bc .bar').forEach(b=>b.style.height=b.dataset.h+'%');
@@ -151,6 +187,10 @@ function act(d,el){
   else if(k==='sup'){openList(v==='Not applicable'?'In-house':v,v==='Out of support'?'No vendor fixes or patches, or infrastructure flagged as a risk.':'Applications with this support status.',a=>support(a)===v)}
   else if(k==='eos'){const b=BUCK.find(x=>x[0]===v);openList(b[1],'Third-party applications by when vendor support ends.',a=>bucket(a)===v)}
   else if(k==='type'){Store.set({type:v});route()}
+  else if(k==='map'||k==='mapc'){go('#map-'+v)}
+  else if(k==='mdir'){Store.set({mdir:v});route()}
+  else if(k==='mdepth'){Store.set({mdepth:+v});route()}
+  else if(k==='zoom'){const z=Store.get().zoom;const cur=z==='fit'?(window.__fitz||1):z;Store.set({zoom:v==='fit'?'fit':Math.max(.4,Math.min(1.6,+(cur+(v==='in'?.15:-.15)).toFixed(2)))});applyZoom()}
   else if(k==="refresh"){refresh(el)}
   else if(k==="reload"){location.reload()}
   else if(k==='mxl'){const [ri,ci]=v.split(':').map(Number);openList(lvRows()[ri]+' · '+MXC[ci][0],'Applications in this cell of the risk matrix.',a=>lvOf(a)===lvRows()[ri]&&MXC[ci][2](a))}
@@ -170,6 +210,7 @@ document.addEventListener('input',e=>{if(e.target.id==='q'){Store.set({q:e.targe
 document.addEventListener('change',e=>{
   if(e.target.id&&e.target.id.startsWith('sc-')){const mm={'sc-st':'st','sc-ty':'ty','sc-un':'un','sc-cr':'cr'}[e.target.id];if(mm){Store.set({sc:Object.assign({},Store.get().sc||{},{[mm]:e.target.value})});route()}}
 });
+document.addEventListener('mouseover',e=>{const n=e.target.closest&&e.target.closest('.mn'),m=$('.mapin');if(!m)return;m.classList.toggle('hov',!!n);m.querySelectorAll('path.e').forEach(p=>p.classList.toggle('hl',!!n&&(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n)))});
 addEventListener('hashchange',()=>{if(location.hash==='#apps'&&!FILTER)Store.set({q:'',type:''});route()});
 /* ---------- start ---------- */
 let SET=null;
@@ -188,3 +229,26 @@ async function boot(){
   if(!r.shown){showMsg('No Application CI work items yet','There are no open "'+SET.wit+'" work items in '+r.project+'. Create some, or choose another project or work item type in Project settings > IT ATLAS settings.');shell('overview');return}
   route();
 }
+/* ---------- type-to-find application picker ---------- */
+(function(){
+  let idx=0,list=[];
+  const box=()=>$('#cbl'),inp=()=>$('#mpick');
+  function render(q){
+    const t=(q||'').trim().toLowerCase();
+    list=APPS.filter(a=>!t||a.name.toLowerCase().includes(t)||(a.vendor||'').toLowerCase().includes(t)||(a.unit||'').toLowerCase().includes(t)).sort((x,y)=>{const sx=x.name.toLowerCase().startsWith(t)?0:1,sy=y.name.toLowerCase().startsWith(t)?0:1;return sx-sy||x.name.localeCompare(y.name)});
+    idx=0;const b=box();if(!b)return;
+    b.innerHTML=list.length?list.slice(0,60).map((a,i)=>'<div class="cbo'+(i===0?' on':'')+'" role="option" data-slug="'+a.slug+'"><b>'+esc(a.name)+'</b><small>'+esc(a.unit)+(a.vendor?' · '+esc(a.vendor):'')+'</small></div>').join('')+(list.length>60?'<div class="cbm">'+(list.length-60)+' more. Keep typing to narrow down.</div>':''):'<div class="cbm">No application matches “'+esc(q)+'”.</div>';
+    b.hidden=false;inp().setAttribute('aria-expanded','true');
+  }
+  function close(reset){const b=box(),i=inp();if(b)b.hidden=true;if(i){i.setAttribute('aria-expanded','false');if(reset)i.value=i.dataset.cur}}
+  function mark(){const o=[...box().querySelectorAll('.cbo')];o.forEach((e,i)=>e.classList.toggle('on',i===idx));o[idx]&&o[idx].scrollIntoView({block:'nearest'})}
+  document.addEventListener('focusin',e=>{if(e.target.id==='mpick'){e.target.select();render('')}});
+  document.addEventListener('input',e=>{if(e.target.id==='mpick')render(e.target.value)});
+  document.addEventListener('keydown',e=>{if(e.target.id!=='mpick')return;
+    if(e.key==='ArrowDown'){e.preventDefault();if(box().hidden)render('');else{idx=Math.min(idx+1,Math.min(list.length,60)-1);mark()}}
+    else if(e.key==='ArrowUp'){e.preventDefault();idx=Math.max(idx-1,0);mark()}
+    else if(e.key==='Enter'){e.preventDefault();const a=list[idx];if(a)go('#map-'+a.slug)}
+    else if(e.key==='Escape'){close(true);e.target.blur()}});
+  document.addEventListener('mousedown',e=>{const o=e.target.closest('.cbo');if(o){e.preventDefault();go('#map-'+o.dataset.slug);return}if(!e.target.closest('#cbx'))close(true)});
+  document.addEventListener('focusout',e=>{if(e.target.id==='mpick')setTimeout(()=>close(true),120)});
+})();

@@ -8,6 +8,7 @@ IT ATLAS reads your **Application CI** work items and shows, in one place, what 
 
 - **Overview**: a governance score, support status cards, the applications that need attention first, the blast radius of each application, a risk matrix by business criticality and a forecast of when vendor support ends.
 - **Applications**: a searchable, filterable list. Open one to see every field of its work item, grouped as on the form, plus what it depends on and what uses it.
+- **Dependencies**: a map of what an application depends on and what uses it, up to three steps in each direction, with a type-to-find picker, zoom and fit. Lines never cross boxes.
 - **Settings** (Project settings, for project administrators only): the app name, logo and accent colour, the project and work item type to read, and which work item field feeds which part of the app. Fields are matched by name automatically.
 
 ## Read only

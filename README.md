@@ -10,7 +10,7 @@ Read-only application CMDB and IT governance view for Azure DevOps Server 2022 a
 
 | File | Purpose |
 |---|---|
-| `hub/atlas.html`, `atlas.js` | Overview and Applications (hub in the project navigation) |
+| `hub/atlas.html`, `atlas.js` | Overview, Applications and Dependencies (hub in the project navigation) |
 | `hub/settings.html`, `settings.js` | Settings (Project settings > Extensions) |
 | `hub/data.js` | Settings storage, work item loading, field matching and all rules (support status, risk, priority) |
 | `hub/common.js` | Icons and small helpers shared by both pages |
