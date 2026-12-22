@@ -403,16 +403,16 @@ function appMatch(a,q,ty){
 }
 const cmp=(a,b)=>typeof a==='number'&&typeof b==='number'?a-b:String(a).localeCompare(String(b));
 const hrs=t=>parseFloat(t)||0;
-const APPF=[['crit','Critical',a=>a.crit==='Critical'],['high','High',a=>a.crit==='High'],['eol','Has EOL',a=>appStats(a).eol>0],['eos','EOS ≤ 90d',a=>appStats(a).soon>0],['seen','Not seen',a=>appStats(a).seen>0],['nodr','Missing DR',a=>{const s=appStats(a);return s.dr<s.total;}]];
-const APPK={name:a=>a.name,service:a=>a.service,crit:a=>CRO[a.crit]??9,owner:a=>a.owner,rto:a=>hrs(a.rto),data:a=>a.dataClass,cis:a=>appStats(a).n,eol:a=>appStats(a).eol,eos:a=>appStats(a).soon,seen:a=>appStats(a).seen,dr:a=>{const s=appStats(a);return s.total?s.dr/s.total:1;},health:a=>{const s=appStats(a);return s.eol+s.seen+s.soon;}};
+const APPF=[['risk','Infra risk',a=>!!a.infraRisk],['crit','Critical',a=>a.crit==='Critical'],['high','High',a=>a.crit==='High'],['eol','Has EOL',a=>appStats(a).eol>0],['eos','EOS ≤ 90d',a=>appStats(a).soon>0],['seen','Not seen',a=>appStats(a).seen>0],['nodr','Missing DR',a=>{const s=appStats(a);return s.dr<s.total;}]];
+const APPK={risk:a=>a.infraRisk?0:1,sup:a=>nmAppHealth(a)==='eol'?0:1,name:a=>a.name,service:a=>a.service,crit:a=>CRO[a.crit]??9,owner:a=>a.owner,rto:a=>hrs(a.rto),data:a=>a.dataClass,cis:a=>appStats(a).n,eol:a=>appStats(a).eol,eos:a=>appStats(a).soon,seen:a=>appStats(a).seen,dr:a=>{const s=appStats(a);return s.total?s.dr/s.total:1;},health:a=>{const s=appStats(a);return s.eol+s.seen+s.soon;}};
 const CRO={Critical:0,High:1,Medium:2,Low:3};
-function appCols(){ return [['Application','name'],...(ui.appGroup?[]:[['Business service','service']]),['Criticality','crit'],['Owner','owner'],['RTO','rto'],['Data class','data'],...appFields().map(f=>[f.label,'cf:'+f.key]),['CIs','cis','r'],['EOL','eol','r'],['EOS ≤ 90d','eos','r'],['Not seen','seen','r'],['With DR','dr'],['CI health','health']]; }
+function appCols(){ return [['Application','name'],...(ui.appGroup?[]:[['Business service','service']]),['Criticality','crit'],['Owner','owner'],['RTO','rto'],['Data class','data'],...appFields().map(f=>[f.label,'cf:'+f.key]),['Infra risk','risk'],...(scopeApps()?[['Support','sup']]:[['CIs','cis','r'],['EOL','eol','r'],['EOS ≤ 90d','eos','r'],['Not seen','seen','r'],['With DR','dr'],['CI health','health']])]; }
 const SORTI='<svg class="sa" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v8M2.5 6.5L6 10l3.5-3.5"/></svg>';
 function appHead(){ return '<tr>'+appCols().map(([l,k,r])=>'<th class="srt'+(r?' r':'')+(ui.appSort.k===k?' on '+(ui.appSort.d>0?'asc':'desc'):'')+'" data-act="app-sort" data-v="'+k+'" tabindex="0" role="button" aria-label="Sort by '+esc(l)+'"><span>'+esc(l)+'</span>'+SORTI+'</th>').join('')+'</tr>'; }
 function appChips(){
   const on=ui.appF; 
   return '<span class="fl"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Filters</span>'+
-  APPF.map(([id,l,f])=>'<button class="fchip'+(on.has(id)?' on':'')+'" data-act="app-chip" data-v="'+id+'" aria-pressed="'+on.has(id)+'">'+l+'<i>'+state.apps.filter(f).length+'</i></button>').join('')+
+  APPF.filter(x=>!scopeApps()||['risk','crit','high'].includes(x[0])).map(([id,l,f])=>'<button class="fchip'+(on.has(id)?' on':'')+'" data-act="app-chip" data-v="'+id+'" aria-pressed="'+on.has(id)+'">'+l+'<i>'+state.apps.filter(f).length+'</i></button>').join('')+
   (on.size?'<button class="clr" data-act="app-clear">Clear filters</button>':'');
 }
 function viewApplications(){
@@ -426,7 +426,7 @@ function refreshApps(){ const h=$('#app-head'); if(h){ h.innerHTML=appHead(); $(
 function renderAppList(){
   const body=$('#app-body'); if(!body) return;
   const q=ui.appq.trim().toLowerCase(), ty=ui.stype['app-q']||'all', nc=appCols().length;
-  let found=state.apps.filter(a=>[...ui.appF].every(id=>APPF.find(f=>f[0]===id)[2](a))).map(a=>({a,m:appMatch(a,q,ty)})).filter(x=>x.m.ok);
+  let found=state.apps.filter(a=>[...ui.appF].every(id=>{ const f=APPF.find(x=>x[0]===id); return !f||f[2](a); })).map(a=>({a,m:appMatch(a,q,ty)})).filter(x=>x.m.ok);
   const sk=APPK[ui.appSort.k]||(String(ui.appSort.k).startsWith('cf:')?(a=>fieldVal(a,ui.appSort.k.slice(3))):APPK.name); found.sort((x,y)=>ui.appSort.d*cmp(sk(x.a),sk(y.a))||x.a.name.localeCompare(y.a.name));
   $('#app-count').textContent=found.length+' of '+state.apps.length+' applications';
   const cnt=(n,cls)=>n?'<b class="'+cls+'">'+n+'</b>':'<span class="dash">–</span>';
@@ -435,10 +435,12 @@ function renderAppList(){
     const soonDates=appCIs(a).map(ci).filter(c=>c&&health(c)==='soon').map(c=>lifecycle(c.os).date).sort();
     return '<tr class="arow" data-act="open-app" data-app="'+a.id+'" tabindex="0"><td><b class="an">'+esc(a.name)+'</b>'+(m.hits.length?'<small class="hits">Matches: '+esc(m.hits.slice(0,3).join(', '))+(m.hits.length>3?' +'+(m.hits.length-3):'')+'</small>':'')+'</td>'+
     (ui.appGroup?'':'<td>'+esc(a.service)+'</td>')+
-    '<td>'+critPill(a.crit)+'</td><td>'+esc(a.owner)+'</td><td>'+esc(a.rto)+'</td><td>'+esc(a.dataClass)+'</td>'+appFields().map(f=>'<td>'+esc(fieldVal(a,f.key))+'</td>').join('')+'<td class="r">'+s.n+'</td>'+
+    '<td>'+critPill(a.crit)+'</td><td>'+esc(a.owner)+'</td><td>'+esc(a.rto)+'</td><td>'+esc(a.dataClass)+'</td>'+appFields().map(f=>'<td>'+esc(fieldVal(a,f.key))+'</td>').join('')+
+    '<td>'+(a.infraRisk?'<b class="bad">Yes</b>'+(a.infraRiskNote?'<small class="inl" title="'+esc(a.infraRiskNote)+'">'+esc(a.infraRiskNote.length>40?a.infraRiskNote.slice(0,40)+'…':a.infraRiskNote)+'</small>':''):'<span class="dash">–</span>')+'</td>'+
+    (scopeApps()?'<td>'+pill(HPILL[nmAppHealth(a)],appHLabel(a,nmAppHealth(a)))+'</td>':'<td class="r">'+s.n+'</td>'+
     '<td class="r">'+cnt(s.eol,'bad')+'</td><td class="r">'+(s.soon?'<b class="mid">'+s.soon+'</b><small class="inl">'+fd(soonDates[0])+'</small>':'<span class="dash">–</span>')+'</td><td class="r">'+cnt(s.seen,'mid')+'</td>'+
     '<td><span class="hcell '+drc+'">'+s.dr+' of '+s.total+'</span></td>'+
-    '<td><div class="hcell">'+hbarHTML(appCIs(a))+'<span class="'+(s.eol?'bad':need?'mid':'okc')+'">'+(need?need+' to fix':'Healthy')+'</span></div></td></tr>';
+    '<td><div class="hcell">'+hbarHTML(appCIs(a))+'<span class="'+(s.eol?'bad':need?'mid':'okc')+'">'+(need?need+' to fix':'Healthy')+'</span></div></td>')+'</tr>';
   };
   if(!found.length){ body.innerHTML='<tr><td colspan="'+nc+'" class="empty">No applications match the current filters.</td></tr>'; return; }
   if(!ui.appGroup){ body.innerHTML=found.map(row).join(''); return; }
