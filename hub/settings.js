@@ -20,6 +20,7 @@ function view(){
     fr('Project','','<select class="sel" id="sproj" aria-label="Project">'+opts(PROJECTS,D.project||ctx().project.name)+'</select>')+
     fr('Work item type','','<select class="sel" id="swit" aria-label="Work item type">'+opts(TYPES.includes(D.wit)?TYPES:TYPES.concat([D.wit]),D.wit).replace('<option selected>'+esc(D.wit)+'</option>',TYPES.includes(D.wit)?'<option selected>'+esc(D.wit)+'</option>':'<option selected value="'+esc(D.wit)+'">'+esc(D.wit)+' (not found)</option>')+'</select>')+
     fr('Application page','Groups and fields follow the work item form, so new fields and groups appear on their own. Standard shows the fixed IT ATLAS groups.','<select class="sel" id="slay" aria-label="Application page layout"><option value="form"'+(D.layout!=='standard'?' selected':'')+'>Follow the work item form</option><option value="standard"'+(D.layout==='standard'?' selected':'')+'>Standard IT ATLAS groups</option></select>')+
+    fr('Dependencies map','Extra details shown inside each box, under the application name. The support status and its coloured dot are always shown.',miSel('mi0',0)+' '+miSel('mi1',1))+
     fr('Permissions','Read only (vso.work). People see the same work items they can already see in Azure DevOps.',''),'b5')+'</div>';
   h+='<div class="bgrid" style="margin-top:14px">'+panel('Fields on your form',req?req+' required field'+(req>1?'s':'')+' need a choice':miss?'every required field is set · '+miss+' optional not mapped':'every field is mapped',
     '<div class="fgrid">'+FDEFS.map(f=>{const c=m[f.id],isAuto=c&&c===AUTO[f.id]&&!(f.id in D.map),st=c?(isAuto?'Matched automatically':'Mapped by you'):(f.req?'Choose a field':'Not mapped');
@@ -43,11 +44,17 @@ async function loadFields(){
   FIELDS_ERR='';
   try{FIELDS_LIST=await listFields(proj,DRAFT.wit);AUTO=autoMap(FIELDS_LIST)}catch(e){FIELDS_LIST=[];AUTO={};FIELDS_ERR=e.message}
 }
+const MISTD=[['std:crit','Criticality'],['std:dev','Development type'],['std:unit','IT Domain'],['std:owner','Owner'],['std:vendor','Vendor']];
+function miSel(id,i){
+  const cur=(DRAFT.mapinfo||[])[i]||'',known=MISTD.map(x=>x[0]),wi=FIELDS_LIST.filter(f=>!/^(System\.(Title|State|Id|Rev|Watermark|AreaId|NodeName|AreaLevel\d|IterationLevel\d|TeamProject|WorkItemType)|WEF_)/.test(f.referenceName)).map(f=>['wi:'+f.referenceName,f.name]);
+  const extra=cur&&!known.includes(cur)&&!wi.some(x=>x[0]===cur)?[[cur,cur.slice(3)]]:[];
+  return '<select class="sel" id="'+id+'" aria-label="Box detail '+(i+1)+'"><option value="">'+(i?'Second detail: none':'First detail: none')+'</option>'+MISTD.concat(wi,extra).map(([v,n])=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>';
+}
 async function loadLists(){await loadTypes();await loadFields()}
 async function save(){
   const msg=$('#savemsg');msg.textContent='Saving…';
   try{
-    const out={project:DRAFT.project,wit:DRAFT.wit,layout:DRAFT.layout,map:DRAFT.map,currency:DRAFT.currency,brand:DRAFT.brand};
+    const out={project:DRAFT.project,wit:DRAFT.wit,layout:DRAFT.layout,mapinfo:DRAFT.mapinfo,map:DRAFT.map,currency:DRAFT.currency,brand:DRAFT.brand};
     await saveSettings(out);applyBrand(DRAFT.brand);msg.textContent='Saved. Open IT ATLAS again to see the change.';toast('Settings saved.');
   }catch(e){msg.textContent='Could not save: '+e.message}
 }
@@ -70,6 +77,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='bcol'){draw(1)}
   else if(t.id==='blogo'){const f=t.files[0];if(!f)return;if(f.size>300*1024){toast('That file is over 300 KB.');return}const fr=new FileReader();fr.onload=()=>{const d=String(fr.result);if(!LOGO_RE.test(d)){toast('Use a PNG, JPEG, WebP or SVG file.');return}DRAFT.brand.logo=d;draw(1)};fr.readAsDataURL(f)}
   else if(t.id==='sproj'){DRAFT.project=t.value;DRAFT.map={};await loadTypes();if(TYPES.length&&!TYPES.includes(DRAFT.wit))DRAFT.wit=TYPES.includes('Application CI')?'Application CI':TYPES[0];await loadFields();draw(1)}
+  else if(t.id==='mi0'||t.id==='mi1'){const a=[$('#mi0').value,$('#mi1').value].filter(Boolean);DRAFT.mapinfo=a.filter((x,i)=>a.indexOf(x)===i)}
   else if(t.id==='slay'){DRAFT.layout=t.value==='standard'?'standard':'form'}
   else if(t.id==='swit'){DRAFT.wit=t.value;DRAFT.map={};await loadFields();draw(1)}
   else if(t.dataset.map){DRAFT.map[t.dataset.map]=t.value;draw(1)}

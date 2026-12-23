@@ -33,3 +33,7 @@ IT ATLAS asks for `vso.work` (read work items) and `vso.project` (read the proje
 ## Application page
 
 The application page follows the work item form. Groups and fields are read from the work item type, in the order the form shows them, so a new field or group appears without an extension update. Administrators can switch to the standard IT ATLAS groups in Project settings. Nothing is editable.
+
+## Dependencies map
+
+A colour key sits under the map. Administrators choose up to two extra details for each box in Settings (Dependencies map). An application that is part of a loop is shown again as a dashed box, so every column is a true number of steps.

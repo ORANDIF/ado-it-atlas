@@ -25,14 +25,14 @@ const SKEY='it-atlas-settings';
 const LOGO_RE=/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+\/]+={0,2}$/;
 const CUR_RE=/^[A-Za-z0-9$€£¥ .\-]{0,8}$/;
 const DEFAULT_LOGO='../images/logo.png';
-const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',layout:'form',brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
+const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',layout:'form',mapinfo:['std:crit'],brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
 async function loadSettings(){
   let s={};
   try{const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);s=(await svc.getValue(SKEY,{scopeType:'Default'}))||{}}catch(e){s={}}
   const b=Object.assign({},DEF_SETTINGS.brand,s.brand||{});
   b.name=String(b.name||'IT ATLAS').slice(0,30);b.accent=/^#[0-9a-f]{6}$/i.test(b.accent)?b.accent:DEF_SETTINGS.brand.accent;
   b.logo=LOGO_RE.test(b.logo||'')?b.logo:'';
-  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',layout:s.layout==='standard'?'standard':'form',brand:b};
+  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',layout:s.layout==='standard'?'standard':'form',mapinfo:Array.isArray(s.mapinfo)?s.mapinfo.map(String).filter(x=>/^(std:(crit|dev|unit|owner|vendor)|wi:[A-Za-z0-9_.]{1,120})$/.test(x)).filter((x,i,l)=>l.indexOf(x)===i).slice(0,2):DEF_SETTINGS.mapinfo.slice(),brand:b};
 }
 async function saveSettings(s){const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);await svc.setValue(SKEY,s,{scopeType:'Default'})}
 /* Only project administrators and members of administrator groups may change settings. Checks "Edit project-level information". */
