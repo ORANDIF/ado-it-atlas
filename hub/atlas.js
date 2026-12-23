@@ -1,7 +1,7 @@
 /* IT ATLAS user interface. Read only. */
 /* ================= Apple HIG style UI layer ================= */
 /* tiny observable store: views subscribe, actions only call set() */
-const Store=(()=>{let s={q:'',type:'',mdir:'both',mdepth:3,zoom:'fit'},subs=new Set();return {get:()=>s,set:p=>{s=Object.assign({},s,p);subs.forEach(f=>f(s))},sub:f=>subs.add(f)}})();
+const Store=(()=>{let s={q:'',type:'',mdir:'both',mdepth:3,mlinks:null,zoom:'fit'},subs=new Set();return {get:()=>s,set:p=>{s=Object.assign({},s,p);subs.forEach(f=>f(s))},sub:f=>subs.add(f)}})();
 let FILTER=null;
 const gl=(n,col)=>'<span class="g" style="background:'+col+'">'+ic(n)+'</span>';
 const STP={'Out of support':'r','Extended support':'o','Ends within 12 months':'y','Vendor supported':'g','Not applicable':'n','Not assessed':'n'};
@@ -216,7 +216,14 @@ function mapInfo(a,r){const m=/^std:(\w+)$/.exec(r);if(m)return MAPSTD[m[1]]?Str
 /* On the map an in-house application is green and says "In-house"; grey means only "Not assessed". */
 const mapSup=n=>support(n)==='Not applicable'?'In-house':support(n),mapCol=n=>support(n)==='Not applicable'?'var(--green)':STC[support(n)];
 const MAPLEG=[['var(--red)','Out of support'],['var(--orange)','Extended support'],['var(--yellow)','Ends within 12 months'],['var(--green)','Supported'],['var(--gray)','Not assessed (type or status missing)']];
-const mapLegend=()=>'<div class="mleg" role="group" aria-label="Colour key for the support status">'+MAPLEG.map(([c,t])=>'<span><i style="background:'+c+'"></i>'+esc(t)+'</span>').join('')+'</div>';
+const mapLegend=on=>'<div class="mleg" role="group" aria-label="Colour key for the support status"><label class="mtog"><input type="checkbox" data-do="mlinks"'+(on?' checked':'')+'> Show links between boxes in the same column</label><span><svg width="24" height="8" aria-hidden="true"><path d="M0 4H24" stroke="#8e8e93" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Link between two boxes in the same column</span>'+MAPLEG.map(([c,t])=>'<span><i style="background:'+c+'"></i>'+esc(t)+'</span>').join('')+'</div>';
+function mapTotals(a,up,dn){
+  const cnt=l=>new Set(l.flat().map(i=>i.n.id)).size,d=cnt(dn),u=cnt(up),parts=[];
+  if(d)parts.push('depends on '+d+' application'+(d>1?'s':'')+' in '+dn.length+' step'+(dn.length>1?'s':''));
+  if(u)parts.push('is used by '+u+' application'+(u>1?'s':'')+(up.length>1?' in '+up.length+' steps':''));
+  if(!parts.length)return '';
+  return '<p class="subt" id="mtot"><b>'+esc(a.name)+'</b> '+parts.join(' and ')+'.'+(d+u>40?' This is a large map. Try fewer steps.':'')+'</p>';
+}
 function vMap(a){
   const s=Store.get(),mdir=s.mdir,mdepth=s.mdepth;
   const lv=f=>{const seen=new Set([a.id]),out=[];let cur=[a];for(let d=0;d<mdepth;d++){const nx=[];cur.forEach(x=>f(x).forEach(b=>{if(!seen.has(b.id)){seen.add(b.id);nx.push(b)}}));if(!nx.length)break;nx.sort((p,q)=>p.name.localeCompare(q.name));out.push(nx);cur=nx}return out};
@@ -230,6 +237,8 @@ function vMap(a){
   up.slice().reverse().forEach((l,i)=>{cols.push(l);labels.push(up.length-i===1?'Used by':'Used by · step '+(up.length-i))});cols.push([mk(a,false)]);labels.push('Selected');dn.forEach((l,i)=>{cols.push(l);labels.push(i===0?'Depends on':'Depends on · step '+(i+1))});
   const xs=(SET&&SET.mapinfo)||[],xl=Math.min(2,xs.length),W=240,H=58+(xl>1?18:0),GX=150,GY=18,PX=28,PY=56,pos={},colOf={},INS={},selC=up.length;
   cols.forEach((l,c)=>l.forEach((n,r)=>{pos[n.key]={x:PX+c*(W+GX),y:PY+r*(H+GY)};colOf[n.key]=c;(INS[n.n.id]=INS[n.n.id]||[]).push(n)}));
+  /* Links between boxes of the same column: on for small maps, off by default for big ones (hover still shows them). */
+  const showL=s.mlinks==null?Math.max(...cols.map(c=>c.length))<=12:s.mlinks;
   const side=x=>colOf[x.key]<selC?'u':colOf[x.key]>selC?'d':'s';
   const boxBottom=PY+Math.max(...cols.map(c=>c.length))*(H+GY),edges=[];
   /* fwd: next column. skip: further right, routed along the bottom. back and same: loop back to an earlier or the same column, drawn dashed. */
@@ -239,12 +248,15 @@ function vMap(a){
     const f=best.x.key,t=best.y.key,key=f+'>'+t;if(seenE.has(key))return;seenE.add(key);const c1=colOf[f],c2=colOf[t];edges.push({f,t,c1,c2,k:c1<c2?(c2-c1>1?'skip':'fwd'):(c1===c2?'same':'back')})}));
   /* each gutter gets its own vertical lane per edge, so lines never share a track or cross a box */
   const gA=e=>e.k==='back'?e.c1-1:e.c1,gB=e=>e.k==='fwd'||e.k==='skip'?e.c2-1:e.c2;
-  const lanes={};edges.forEach(e=>{const gs=e.k==='same'||(e.k==='back'&&e.c1-e.c2===1)?[e.c1-(e.k==='back'?1:0)]:[gA(e),gB(e)];gs.forEach(g=>{(lanes[g]=lanes[g]||[]).push(e)})});
-  Object.keys(lanes).forEach(g=>lanes[g].sort((p,q)=>pos[p.f].y-pos[q.f].y||pos[p.t].y-pos[q.t].y));
-  const lx=(g,e)=>{const l=lanes[g];return PX+g*(W+GX)+W+22+l.indexOf(e)*Math.min(14,(GX-44)/Math.max(l.length,1))};
-  edges.forEach(e=>{e.adj=e.k==='same'||(e.k==='back'&&e.c1-e.c2===1);e.xa=lx(e.k==='same'?e.c1:gA(e),e);e.xb=e.adj?e.xa:lx(gB(e),e)});
+  const lanes={},ka=e=>'f:'+e.f,kb=e=>'t:'+e.t;
+  const gs1=e=>e.k==='same'||(e.k==='back'&&e.c1-e.c2===1)?e.c1-(e.k==='back'?1:0):gA(e);
+  const add=(g,k,id)=>{const l=lanes[g]=lanes[g]||[];if(!l.some(x=>x.k===k))l.push({k,y:pos[id].y})};
+  edges.forEach(e=>{e.adj=e.k==='same'||(e.k==='back'&&e.c1-e.c2===1);add(gs1(e),ka(e),e.f);if(!e.adj&&e.k!=='fwd')add(gB(e),kb(e),e.t)});
+  Object.keys(lanes).forEach(g=>lanes[g].sort((p,q)=>p.y-q.y));
+  const lx=(g,k)=>{const l=lanes[g];return PX+g*(W+GX)+W+22+l.findIndex(x=>x.k===k)*Math.min(14,(GX-44)/Math.max(l.length,1))};
+  edges.forEach(e=>{e.xa=lx(gs1(e),ka(e));e.xb=e.adj||e.k==='fwd'?e.xa:lx(gB(e),kb(e))});
   const lower=edges.filter(e=>e.k==='skip'||(e.k==='back'&&!e.adj));lower.forEach((e,i)=>{e.ly=boxBottom+10+i*10});
-  const lastGutter=cols.length-1,padR=edges.some(e=>(e.k==='same'||e.k==='back')&&(gB(e)===lastGutter))?44:0;
+  const lastGutter=cols.length-1,padR=edges.some(e=>(e.k==='same'||e.k==='back')&&(gB(e)===lastGutter))?(showL?230:44):0;
   const width=PX*2+cols.length*W+(cols.length-1)*GX+padR,height=boxBottom+(lower.length?lower.length*10+22:12),loops=edges.filter(e=>e.k==='back'||e.k==='same').length;
   const paths=edges.map(e=>{const x1=pos[e.f].x+W,y1=pos[e.f].y+H/2,x2=pos[e.t].x,y2=pos[e.t].y+H/2;let pts;
     if(e.k==='fwd'){pts=Math.abs(y1-y2)<1?[[x1,y1],[x2-3,y2]]:[[x1,y1],[e.xa,y1],[e.xa,y2],[x2-3,y2]]}
@@ -252,11 +264,11 @@ function vMap(a){
     else if(e.k==='same'){const sx=pos[e.f].x+W,ex=pos[e.t].x+W+3;pts=[[sx,y1+16],[e.xa,y1+16],[e.xa,y2+16],[ex,y2+16]]}
     else if(e.adj){const sx=pos[e.f].x,ex=pos[e.t].x+W+3;pts=Math.abs(y1-y2)<1?[[sx,y1+16],[ex,y2+16]]:[[sx,y1+16],[e.xa,y1+16],[e.xa,y2+16],[ex,y2+16]]}
     else{const sx=pos[e.f].x,ex=pos[e.t].x+W+3;pts=[[sx,y1+16],[e.xa,y1+16],[e.xa,e.ly],[e.xb,e.ly],[e.xb,y2+16],[ex,y2+16]]}
-    return '<path class="e" data-f="'+esc(e.f)+'" data-t="'+esc(e.t)+'" d="'+rounded(pts,9)+'" fill="none" stroke="var(--blue)" stroke-opacity=".5" stroke-width="1.8" stroke-linejoin="round"'+(e.k==='back'||e.k==='same'?' stroke-dasharray="5 4"':'')+' marker-end="url(#ar)"/>'}).join('');
+    const nm=k=>BYID[String(k).replace(/^g:/,'')].name;return '<path class="e'+(e.k==='same'||e.k==='back'?' dim'+(showL?'':' off'):'')+'" data-f="'+esc(e.f)+'" data-t="'+esc(e.t)+'" d="'+rounded(pts,9)+'" fill="none" stroke="var(--blue)" stroke-opacity=".5" stroke-width="1.8" stroke-linejoin="round"'+(e.k==='back'||e.k==='same'?' stroke-dasharray="5 4"':'')+' marker-end="url(#ar)"><title>'+esc(nm(e.f)+' depends on '+nm(e.t))+'</title></path>'}).join('');
   const z=s.zoom;
-  return '<button class="crumbs" data-do="app:'+a.slug+'">'+ic('back')+esc(a.name)+'</button><div class="top"><h1 class="large" id="lt">Dependencies</h1></div><p class="subt">Arrows point from an application to the one it depends on. Hover a box to follow its lines, select it to re-centre.</p><div class="fbar"><div class="cbx" id="cbx"><span class="cbi">'+ic('search')+'</span><input id="mpick" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cbl" autocomplete="off" spellcheck="false" placeholder="Type to find an application" value="'+esc(a.name)+'" data-cur="'+esc(a.name)+'"><span class="cbn">'+APPS.length+' apps</span><div class="cbl" id="cbl" role="listbox" hidden></div></div><div class="seg" role="group" aria-label="Direction">'+[['both','Both'],['up','Used by'],['down','Depends on']].map(([k,l])=>'<button data-do="mdir:'+k+'" class="'+(mdir===k?'on':'')+'">'+l+'</button>').join('')+'</div><div class="seg" role="group" aria-label="Steps">'+[1,2,3,4,5].map(n=>'<button data-do="mdepth:'+n+'" class="'+(mdepth===n?'on':'')+'">'+n+(n===1?' step':' steps')+'</button>').join('')+'</div><button class="cbtn rf" data-do="refresh" aria-label="Refresh dependency data" title="Refresh">'+ic('redo')+'</button><span class="spacer"></span><div class="zoom" role="group" aria-label="Zoom"><button data-do="zoom:out" aria-label="Zoom out">−</button><button data-do="zoom:fit" aria-label="Fit to width">Fit</button><button data-do="zoom:in" aria-label="Zoom in">+</button></div></div>'+
-  '<div class="mapwrap" id="mapwrap"><div class="mapz" id="mapz" data-w="'+width+'" data-h="'+height+'"><div class="mapin" id="mapin" style="width:'+width+'px;height:'+height+'px"><svg width="'+width+'" height="'+height+'" aria-hidden="true"><defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L8 4.5L0 9z" fill="var(--blue)" fill-opacity=".8"/></marker></defs>'+paths+'</svg>'+cols.map((c,i)=>'<div class="mh" style="left:'+(PX+i*(W+GX))+'px">'+labels[i]+'</div>').join('')+cols.map(c=>c.map(i=>{const n=i.n,ex=xs.slice(0,2).map(r=>mapInfo(n,r)).filter(v=>v&&v!==mapSup(n)),l1=(i.loop?'↻ ':'')+mapSup(n)+(ex[0]?' · '+ex[0]:'');
-    return '<button class="mn'+(n===a?' foc':'')+(i.loop?' cyc':'')+'" '+(i.loop?'title="Both upstream and downstream (circular)" ':'')+'data-n="'+esc(i.key)+'" style="left:'+pos[i.key].x+'px;top:'+pos[i.key].y+'px;height:'+H+'px;--c:'+mapCol(n)+'" data-do="mapc:'+n.slug+'"><b>'+esc(n.name)+'</b><small>'+esc(l1)+'</small>'+(ex[1]?'<small>'+esc(ex[1])+'</small>':'')+'</button>'}).join('')).join('')+'</div></div></div>'+(cols.length===1?'<p class="subt" style="margin-top:12px">No recorded dependencies in this direction.</p>':'')+mapLegend()+(INS&&Object.values(INS).some(l=>l.length>1)?'<p class="subt" style="margin-top:12px">A dashed box is an application that is both upstream and downstream (a loop). It appears on both sides so each path reads from left to right. Select either copy to open the same application.</p>':'')+(loops?'<p class="subt" style="margin-top:12px">Dashed lines go back to an application shown further left or in the same column, for example when two applications depend on each other.</p>':'');
+  return '<button class="crumbs" data-do="app:'+a.slug+'">'+ic('back')+esc(a.name)+'</button><div class="top"><h1 class="large" id="lt">Dependencies</h1></div><p class="subt">Arrows point from an application to the one it depends on. Hover a box to follow its lines, select it to re-centre.</p>'+mapTotals(a,up,dn)+'<div class="fbar"><div class="cbx" id="cbx"><span class="cbi">'+ic('search')+'</span><input id="mpick" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cbl" autocomplete="off" spellcheck="false" placeholder="Type to find an application" value="'+esc(a.name)+'" data-cur="'+esc(a.name)+'"><span class="cbn">'+APPS.length+' apps</span><div class="cbl" id="cbl" role="listbox" hidden></div></div><div class="seg" role="group" aria-label="Direction">'+[['both','Both'],['up','Used by'],['down','Depends on']].map(([k,l])=>'<button data-do="mdir:'+k+'" class="'+(mdir===k?'on':'')+'">'+l+'</button>').join('')+'</div><div class="seg" role="group" aria-label="Steps">'+[1,2,3,4,5].map(n=>'<button data-do="mdepth:'+n+'" class="'+(mdepth===n?'on':'')+'">'+n+(n===1?' step':' steps')+'</button>').join('')+'</div><button class="cbtn rf" data-do="refresh" aria-label="Refresh dependency data" title="Refresh">'+ic('redo')+'</button><span class="spacer"></span><div class="zoom" role="group" aria-label="Zoom"><button data-do="zoom:out" aria-label="Zoom out">−</button><button data-do="zoom:fit" aria-label="Fit to width">Fit</button><button data-do="zoom:in" aria-label="Zoom in">+</button></div></div>'+
+  '<div class="mapwrap" id="mapwrap"><div class="mapz" id="mapz" data-w="'+width+'" data-h="'+height+'"><div class="mapin" id="mapin" style="width:'+width+'px;height:'+height+'px"><svg width="'+width+'" height="'+height+'" aria-hidden="true"><defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L8 4.5L0 9z" fill="var(--blue)" fill-opacity=".8"/></marker></defs>'+paths+'</svg>'+cols.map((c,i)=>'<div class="mh" style="left:'+(PX+i*(W+GX))+'px">'+labels[i]+(i===selC?'':' ('+cols[i].length+')')+'</div>').join('')+cols.map(c=>c.map(i=>{const n=i.n,ex=xs.slice(0,2).map(r=>mapInfo(n,r)).filter(v=>v&&v!==mapSup(n)),l1=(i.loop?'↻ ':'')+mapSup(n)+(ex[0]?' · '+ex[0]:'');
+    return '<button class="mn'+(n===a?' foc':'')+(i.loop?' cyc':'')+'" '+(i.loop?'title="Both upstream and downstream (circular)" ':'')+'data-n="'+esc(i.key)+'" style="left:'+pos[i.key].x+'px;top:'+pos[i.key].y+'px;height:'+H+'px;--c:'+mapCol(n)+'" data-do="mapc:'+n.slug+'"><b>'+esc(n.name)+'</b><small>'+esc(l1)+'</small>'+(ex[1]?'<small>'+esc(ex[1])+'</small>':'')+'</button>'}).join('')).join('')+'</div></div></div>'+(cols.length===1?'<p class="subt" style="margin-top:12px">No recorded dependencies in this direction.</p>':'')+mapLegend(showL)+(INS&&Object.values(INS).some(l=>l.length>1)?'<p class="subt" style="margin-top:12px">A dashed box is an application that is both upstream and downstream (a loop). It appears on both sides so each path reads from left to right. Select either copy to open the same application.</p>':'')+(loops?'<p class="subt" style="margin-top:12px">Dashed lines go back to an application shown further left or in the same column, for example when two applications depend on each other.</p>':'');
 }
 function applyZoom(){
   const z=$('#mapz'),w=$('#mapwrap');if(!z||!w)return;const W=+z.dataset.w,H=+z.dataset.h;let k=Store.get().zoom;
@@ -318,6 +330,7 @@ function act(d,el){
   else if(k==='csv'){downloadCsv(v==='pv'?pvRows():listRows().rows,v==='pv'?'portfolio':'applications',v==='pv'?[]:((COLS||(COLS=loadCols())).wi.map(r=>[(catalogMap().get(r)||r)+' (field)',a=>rawCell(a,r)])))}
   else if(k==='map'||k==='mapc'){go('#map-'+v)}
   else if(k==='mdir'){Store.set({mdir:v});route()}
+  else if(k==='mlinks'){const c=document.querySelector('input[data-do="mlinks"]');Store.set({mlinks:c?c.checked:true});route()}
   else if(k==='mdepth'){Store.set({mdepth:Math.max(1,Math.min(5,Math.round(+v)||3))});route()}
   else if(k==='zoom'){const z=Store.get().zoom;const cur=z==='fit'?(window.__fitz||1):z;Store.set({zoom:v==='fit'?'fit':Math.max(.4,Math.min(1.6,+(cur+(v==='in'?.15:-.15)).toFixed(2)))});applyZoom()}
   else if(k==="refresh"){refresh(el)}
@@ -341,7 +354,8 @@ document.addEventListener('change',e=>{
   else if(e.target.id==='pv-scope'){Store.set({pvScope:e.target.value,pvOpen:[]});drawPv()}
   else if(e.target.id&&e.target.id.startsWith('sc-')){const mm={'sc-st':'st','sc-ty':'ty','sc-un':'un','sc-cr':'cr'}[e.target.id];if(mm){Store.set({sc:Object.assign({},Store.get().sc||{},{[mm]:e.target.value})});route()}}
 });
-document.addEventListener('mouseover',e=>{const n=e.target.closest&&e.target.closest('.mn'),m=$('.mapin');if(!m)return;m.classList.toggle('hov',!!n);m.querySelectorAll('path.e').forEach(p=>p.classList.toggle('hl',!!n&&(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n)))});
+document.addEventListener('mouseover',e=>{const n=e.target.closest&&e.target.closest('.mn'),m=$('.mapin');if(!m)return;m.querySelectorAll('.elab').forEach(x=>x.remove());
+  if(n)m.querySelectorAll('path.e.dim').forEach(p=>{if(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n){const b=p.getBBox(),d=document.createElement('div');d.className='elab';d.textContent=p.querySelector('title').textContent;d.style.left=(b.x+b.width+8)+'px';d.style.top=(b.y+b.height/2-11)+'px';m.appendChild(d)}});m.classList.toggle('hov',!!n);m.querySelectorAll('path.e').forEach(p=>p.classList.toggle('hl',!!n&&(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n)))});
 Store.sub(()=>saveView());
 addEventListener('hashchange',()=>{if(location.hash==='#apps'&&!FILTER)Store.set({q:'',type:''});route()});
 /* ---------- start ---------- */
@@ -371,6 +385,7 @@ function restoreView(){
   if(['','Third-party','In-house'].includes(s.type))p.type=s.type;
   if(['both','up','down'].includes(s.mdir))p.mdir=s.mdir;
   if(Number.isInteger(s.mdepth)&&s.mdepth>=1&&s.mdepth<=5)p.mdepth=s.mdepth;
+  if(typeof s.mlinks==='boolean')p.mlinks=s.mlinks;
   if(s.zoom==='fit'||(typeof s.zoom==='number'&&s.zoom>=.4&&s.zoom<=1.6))p.zoom=s.zoom;
   if(['unit','owner'].includes(s.pvBy))p.pvBy=s.pvBy;
   if(['risk','total','name'].includes(s.pvSort))p.pvSort=s.pvSort;

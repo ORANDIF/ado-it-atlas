@@ -37,3 +37,5 @@ The application page follows the work item form. Groups and fields are read from
 ## Dependencies map
 
 A colour key sits under the map. Administrators choose up to two extra details for each box in Settings (Dependencies map). An application that is part of a loop is shown again as a dashed box, so every column is a true number of steps.
+
+The map shows each column's count, a one-line total under the title, and one trunk line per box. Links between two boxes in the same column are faint dashed lines. A tick box under the map switches them on or off. They are on for small maps and off for large ones, and always appear when you hover either box.
