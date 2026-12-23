@@ -215,7 +215,7 @@ const MAPSTD={crit:a=>a.crit||'',dev:a=>a.dev||'',unit:a=>a.unit||'',owner:a=>a.
 function mapInfo(a,r){const m=/^std:(\w+)$/.exec(r);if(m)return MAPSTD[m[1]]?String(MAPSTD[m[1]](a)).replace(/^Not set$/,''):'';return /^wi:/.test(r)?String(rawCell(a,r.slice(3))||''):''}
 /* On the map an in-house application is green and says "In-house"; grey means only "Not assessed". */
 const mapSup=n=>support(n)==='Not applicable'?'In-house':support(n),mapCol=n=>support(n)==='Not applicable'?'var(--green)':STC[support(n)];
-const MAPLEG=[['var(--red)','Out of support'],['var(--orange)','Extended support'],['var(--yellow)','Ends within 12 months'],['var(--green)','Vendor supported, or in-house'],['var(--gray)','Not assessed (type or status missing)']];
+const MAPLEG=[['var(--red)','Out of support'],['var(--orange)','Extended support'],['var(--yellow)','Ends within 12 months'],['var(--green)','Supported'],['var(--gray)','Not assessed (type or status missing)']];
 const mapLegend=()=>'<div class="mleg" role="group" aria-label="Colour key for the support status">'+MAPLEG.map(([c,t])=>'<span><i style="background:'+c+'"></i>'+esc(t)+'</span>').join('')+'</div>';
 function vMap(a){
   const s=Store.get(),mdir=s.mdir,mdepth=s.mdepth;
