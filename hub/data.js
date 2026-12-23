@@ -51,7 +51,7 @@ function connText(p,conn){
 function connTag(p,conn){
   const t=connText(p,conn),pal=p.modes.length?CONN_PAL[p.modes[0].c]:null;
   return (t?'<span class="ctag" style="color:'+pal[0]+';background:'+pal[1]+';border-color:'+pal[2]+'">'+esc(t)+'</span>':'')+
-    (p.unknown.length?'<span class="ctag cwarn" title="This comment does not match a connection mode set in Settings">? '+esc(p.unknown.join(', '))+'</span>':'');
+    (p.unknown.length?'<span class="ctag cwarn" title="This link comment does not match a connection mode set in Settings">Not a known mode: '+esc(p.unknown.join(', '))+'</span>':'');
 }
 const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',layout:'form',mapinfo:['std:crit'],conn:DEF_CONN,brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
 async function loadSettings(){
