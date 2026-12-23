@@ -25,14 +25,14 @@ const SKEY='it-atlas-settings';
 const LOGO_RE=/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+\/]+={0,2}$/;
 const CUR_RE=/^[A-Za-z0-9$€£¥ .\-]{0,8}$/;
 const DEFAULT_LOGO='../images/logo.png';
-const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
+const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',layout:'form',brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
 async function loadSettings(){
   let s={};
   try{const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);s=(await svc.getValue(SKEY,{scopeType:'Default'}))||{}}catch(e){s={}}
   const b=Object.assign({},DEF_SETTINGS.brand,s.brand||{});
   b.name=String(b.name||'IT ATLAS').slice(0,30);b.accent=/^#[0-9a-f]{6}$/i.test(b.accent)?b.accent:DEF_SETTINGS.brand.accent;
   b.logo=LOGO_RE.test(b.logo||'')?b.logo:'';
-  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',brand:b};
+  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',layout:s.layout==='standard'?'standard':'form',brand:b};
 }
 async function saveSettings(s){const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);await svc.setValue(SKEY,s,{scopeType:'Default'})}
 /* Only project administrators and members of administrator groups may change settings. Checks "Edit project-level information". */
@@ -116,9 +116,48 @@ async function projectTypes(project){
   const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes?api-version=6.0');
   return (r.value||[]).filter(x=>!x.isDisabled).map(x=>x.name).sort((a,b)=>a.localeCompare(b));
 }
+/* ---------- the work item form: groups and fields, read from the type definition ---------- */
+let FORM=null,FMETA={};
+/* The type definition carries the form as XML (xmlForm): pages, sections, groups and controls in the order the form shows them.
+   Fields come with their name, type and allowed values. Reading it means a new field or group appears here without a code change. */
+async function loadForm(project,wit){
+  const [t,f]=await Promise.all([
+    api(encodeURIComponent(project)+'/_apis/wit/workitemtypes/'+encodeURIComponent(wit)+'?api-version=6.0'),
+    api('_apis/wit/fields?api-version=6.0').catch(()=>({value:[]}))]);
+  const meta={};
+  (f.value||[]).forEach(x=>{meta[x.referenceName]={name:x.name,type:x.type}});
+  (t.fields||t.fieldInstances||[]).forEach(x=>{const o=meta[x.referenceName]||{};meta[x.referenceName]={name:x.name||o.name,type:o.type,allowed:x.allowedValues,help:x.helpText,req:x.alwaysRequired}});
+  FMETA=meta;
+  return parseForm(t.xmlForm);
+}
+function parseForm(xml){
+  if(!xml)return null;
+  let doc;try{doc=new DOMParser().parseFromString(String(xml),'application/xml')}catch(e){return null}
+  if(!doc||doc.getElementsByTagName('parsererror').length)return null;
+  const groups=[],seen=new Set(),implicit={};
+  const walk=(el,page,grp,sec)=>{
+    let si=0;
+    for(const c of Array.from(el.children)){
+      const n=c.localName;
+      if(n==='Page'||n==='Tab')walk(c,c.getAttribute('Label')||page,null,-1);
+      else if(n==='Section')walk(c,page,grp,si++);
+      else if(n==='Group'){const g={page,sec,label:c.getAttribute('Label')||'',controls:[]};groups.push(g);walk(c,page,g,sec)}
+      else if(n==='Control'){
+        const ref=c.getAttribute('FieldName');if(!ref||seen.has(ref))continue;seen.add(ref);
+        let g=grp;if(!g){g=implicit[page+'|'+sec]||(implicit[page+'|'+sec]={page,sec,label:'',controls:[]});if(!groups.includes(g))groups.push(g)}
+        g.controls.push({ref,label:c.getAttribute('Label')||'',type:c.getAttribute('Type')||''});
+      }
+      else walk(c,page,grp,sec);
+    }
+  };
+  walk(doc.documentElement,'',null,-1);
+  const out=groups.filter(g=>g.controls.length);
+  return out.length?out:null;
+}
 function leaf(p){const s=String(p||'').split('\\');return s[s.length-1]||''}
 async function loadApps(settings){
   const proj=settings.project||ctx().project.name;
+  const formP=loadForm(proj,settings.wit).catch(()=>{FMETA={};return null});
   FIELDS_FOUND=await listFields(proj,settings.wit);
   const auto=autoMap(FIELDS_FOUND);MAP=Object.assign({},auto);
   Object.keys(settings.map||{}).forEach(k=>{if(k in MAP&&typeof settings.map[k]==='string')MAP[k]=settings.map[k]});
@@ -158,7 +197,7 @@ async function loadApps(settings){
   });
   APPS.forEach(a=>{a.deps.forEach(i=>BYID[i].used.push(a.id))});
   APPS.forEach(a=>{delete a._rel});
-  MEMO.clear();
+  MEMO.clear();FORM=await formP;
   return {project:proj,total:ids.length,shown:APPS.length};
 }
 const MEMO=new Map();

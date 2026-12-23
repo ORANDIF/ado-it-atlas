@@ -19,6 +19,7 @@ function view(){
   panel('Source','where the applications live',
     fr('Project','','<select class="sel" id="sproj" aria-label="Project">'+opts(PROJECTS,D.project||ctx().project.name)+'</select>')+
     fr('Work item type','','<select class="sel" id="swit" aria-label="Work item type">'+opts(TYPES.includes(D.wit)?TYPES:TYPES.concat([D.wit]),D.wit).replace('<option selected>'+esc(D.wit)+'</option>',TYPES.includes(D.wit)?'<option selected>'+esc(D.wit)+'</option>':'<option selected value="'+esc(D.wit)+'">'+esc(D.wit)+' (not found)</option>')+'</select>')+
+    fr('Application page','Groups and fields follow the work item form, so new fields and groups appear on their own. Standard shows the fixed IT ATLAS groups.','<select class="sel" id="slay" aria-label="Application page layout"><option value="form"'+(D.layout!=='standard'?' selected':'')+'>Follow the work item form</option><option value="standard"'+(D.layout==='standard'?' selected':'')+'>Standard IT ATLAS groups</option></select>')+
     fr('Permissions','Read only (vso.work). People see the same work items they can already see in Azure DevOps.',''),'b5')+'</div>';
   h+='<div class="bgrid" style="margin-top:14px">'+panel('Fields on your form',req?req+' required field'+(req>1?'s':'')+' need a choice':miss?'every required field is set · '+miss+' optional not mapped':'every field is mapped',
     '<div class="fgrid">'+FDEFS.map(f=>{const c=m[f.id],isAuto=c&&c===AUTO[f.id]&&!(f.id in D.map),st=c?(isAuto?'Matched automatically':'Mapped by you'):(f.req?'Choose a field':'Not mapped');
@@ -46,7 +47,7 @@ async function loadLists(){await loadTypes();await loadFields()}
 async function save(){
   const msg=$('#savemsg');msg.textContent='Saving…';
   try{
-    const out={project:DRAFT.project,wit:DRAFT.wit,map:DRAFT.map,currency:DRAFT.currency,brand:DRAFT.brand};
+    const out={project:DRAFT.project,wit:DRAFT.wit,layout:DRAFT.layout,map:DRAFT.map,currency:DRAFT.currency,brand:DRAFT.brand};
     await saveSettings(out);applyBrand(DRAFT.brand);msg.textContent='Saved. Open IT ATLAS again to see the change.';toast('Settings saved.');
   }catch(e){msg.textContent='Could not save: '+e.message}
 }
@@ -69,6 +70,7 @@ document.addEventListener('change',async e=>{
   if(t.id==='bcol'){draw(1)}
   else if(t.id==='blogo'){const f=t.files[0];if(!f)return;if(f.size>300*1024){toast('That file is over 300 KB.');return}const fr=new FileReader();fr.onload=()=>{const d=String(fr.result);if(!LOGO_RE.test(d)){toast('Use a PNG, JPEG, WebP or SVG file.');return}DRAFT.brand.logo=d;draw(1)};fr.readAsDataURL(f)}
   else if(t.id==='sproj'){DRAFT.project=t.value;DRAFT.map={};await loadTypes();if(TYPES.length&&!TYPES.includes(DRAFT.wit))DRAFT.wit=TYPES.includes('Application CI')?'Application CI':TYPES[0];await loadFields();draw(1)}
+  else if(t.id==='slay'){DRAFT.layout=t.value==='standard'?'standard':'form'}
   else if(t.id==='swit'){DRAFT.wit=t.value;DRAFT.map={};await loadFields();draw(1)}
   else if(t.dataset.map){DRAFT.map[t.dataset.map]=t.value;draw(1)}
 });

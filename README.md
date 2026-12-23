@@ -33,3 +33,7 @@ For on-prem without Marketplace access, publish with `tfx extension publish --se
 
 - Settings are stored in collection-scoped Extension Data, which any signed-in user of the extension can write. The settings page limits editing to project administrators, but that is a screen-level check. So every stored value is validated again when it is loaded (logo must be a strict base64 image, colour a hex code, currency a short plain label) and escaped when shown.
 - The page CSP allows scripts only from the extension itself.
+
+## Page refresh
+
+The current page and view settings (search, filters, steps, grouping) are kept in the browser tab, so F5 reopens the same page. A link opened directly with a #page address always wins.

@@ -1,7 +1,7 @@
 /* IT ATLAS user interface. Read only. */
 /* ================= Apple HIG style UI layer ================= */
 /* tiny observable store: views subscribe, actions only call set() */
-const Store=(()=>{let s={q:'',type:'',mdir:'both',mdepth:2,zoom:'fit'},subs=new Set();return {get:()=>s,set:p=>{s=Object.assign({},s,p);subs.forEach(f=>f(s))},sub:f=>subs.add(f)}})();
+const Store=(()=>{let s={q:'',type:'',mdir:'both',mdepth:3,zoom:'fit'},subs=new Set();return {get:()=>s,set:p=>{s=Object.assign({},s,p);subs.forEach(f=>f(s))},sub:f=>subs.add(f)}})();
 let FILTER=null;
 const gl=(n,col)=>'<span class="g" style="background:'+col+'">'+ic(n)+'</span>';
 const STP={'Out of support':'r','Extended support':'o','Ends within 12 months':'y','Vendor supported':'g','Not applicable':'n','Not assessed':'n'};
@@ -77,6 +77,39 @@ function vApps(){
   '<section class="bp"><div class="bph"><label class="search">'+ic('search')+'<input id="q" type="search" placeholder="Search name, vendor, owner" value="'+esc(s.q)+'" aria-label="Search"></label><div class="seg" role="group" aria-label="Type">'+[['','All'],['Third-party','Third-party'],['In-house','In-house']].map(([v,l])=>'<button data-do="type:'+v+'" class="'+(s.type===v?'on':'')+'">'+l+'</button>').join('')+'</div><span class="spacer"></span><span id="lcount" style="color:var(--label2);font-size:13px"></span></div><div id="list"></div></section>';
 }
 const kvr=(k,v)=>'<div class="kvr"><span>'+k+'</span><b>'+v+'</b></div>';
+/* ---------- Application page driven by the work item form ---------- */
+const FORM_SKIP=new Set(['System.Title','System.State','System.Reason','System.AreaPath','System.IterationPath','System.History','System.Id','System.WorkItemType','System.Rev','System.CreatedDate','System.ChangedDate','System.CreatedBy','System.ChangedBy','System.CommentCount','System.BoardColumn','System.BoardColumnDone','System.Watermark']);
+const LONGT=new Set(['html','plainText','history']);
+function ftypeOf(ref,v){const m=FMETA[ref]&&FMETA[ref].type;if(m)return m;if(typeof v==='boolean')return 'boolean';if(typeof v==='number')return Number.isInteger(v)?'integer':'double';if(v&&typeof v==='object')return 'identity';if(typeof v==='string'){if(/^\d{4}-\d{2}-\d{2}T/.test(v))return 'dateTime';if(/<[a-z][\s\S]*>/i.test(v))return 'html'}return 'string'}
+function fieldValueHTML(a,ref){
+  const v=(a.raw||{})[ref],nv='<span class="nv">Not set</span>';
+  if(v==null||v==='')return nv;
+  const t=ftypeOf(ref,v);
+  if(ref===MAP.opex){const n=num(v);return n===''?nv:money(n)}
+  if(ref===MAP.crit){const c=nCrit(v);return '<span class="pill '+(c==='Critical'?'r':'n')+'">'+esc(txt(v))+'</span>'}
+  if(ref===MAP.infra){return yes(txt(v))?'<span class="pill r">Yes</span>':'No'}
+  if(t==='dateTime'){const d=dt(v);if(!d)return esc(txt(v));return esc(fd(d))+(ref===MAP.eos&&days(d)<0?' · '+Math.abs(days(d))+' days ago':'')+(ref===MAP.recert&&days(d)<0?' · overdue':'')}
+  if(t==='boolean')return v?'Yes':'No';
+  if(t==='integer'||t==='double'||typeof v==='number')return esc(Number(v).toLocaleString('en-US'));
+  if(t==='identity')return esc(typeof v==='object'?txt(v):String(v).replace(/\s*<[^>]*>\s*$/,''));
+  if(LONGT.has(t))return '<span class="lt">'+esc(plain(v))+'</span>';
+  return esc(txt(v));
+}
+function formGroupsHTML(a){
+  const label=(c)=>c.label||(FMETA[c.ref]&&FMETA[c.ref].name)||c.ref.split('.').pop();
+  const isLong=c=>LONGT.has((FMETA[c.ref]||{}).type)||/Html/i.test(c.type)||LONGT.has(ftypeOf(c.ref,(a.raw||{})[c.ref]));
+  const gs=FORM.map(g=>({g,rows:g.controls.filter(c=>!FORM_SKIP.has(c.ref)&&!/^WEF_/.test(c.ref.split('.').pop()))})).filter(x=>x.rows.length);
+  const pages=[...new Set(gs.map(x=>x.g.page))],bySection=gs.some(x=>x.g.sec>=0);
+  const render=(x,cls)=>panel(esc(x.g.label||x.g.page||'Details'),pages.length>1&&x.g.label&&x.g.page&&x.g.page!==pages[0]?esc(x.g.page):'',x.rows.map(c=>kvr(esc(label(c)),fieldValueHTML(a,c.ref))).join(''),cls||'');
+  const cols=[[],[],[]],load=[0,0,0],wide=[];
+  gs.forEach(x=>{
+    if(x.rows.every(isLong)){wide.push(x);return}
+    const w=1+x.rows.reduce((n,c)=>n+(isLong(c)?4:1),0);
+    let k=0;if(bySection&&x.g.sec>=0)k=Math.min(x.g.sec,2);else for(let i=1;i<3;i++)if(load[i]<load[k])k=i;
+    cols[k].push(render(x));load[k]+=w;
+  });
+  return cols.filter(c=>c.length).map(c=>'<div class="b4 acol">'+c.join('')+'</div>').join('')+wide.map(x=>render(x,'b12 txt')).join('');
+}
 function vApp(a){
   const ub=usedBy(a),dp=dependsOn(a),wr=why(a);
   const tbl=l=>l.length?'<table class="bt"><tbody>'+l.map(b=>'<tr class="clk" data-do="app:'+b.slug+'" tabindex="0"><td>'+RPILL(b)+'</td><td><b>'+esc(b.name)+'</b><small class="sb">'+esc(b.unit)+'</small></td><td>'+pillC(b)+'</td><td class="chc">'+ic('chev','ch')+'</td></tr>').join('')+'</tbody></table>':null;
@@ -84,13 +117,14 @@ function vApp(a){
   h+='<div class="chipsrow">'+RPILL(a)+pillC(a)+pillT(a)+'</div>';
   h+=wr.length?'<div class="banner"><span class="tint-r">'+ic('warn')+'</span><div><b>Needs attention</b>'+wr.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div></div>':'<div class="banner ok"><span class="tint-g">'+ic('check')+'</span><div><b>No issues found</b><div>Support, risk acceptance and recertification all look fine.</div></div></div>';
   h+='<div class="bk">'+[[dp.length,'Depends on','Applications it needs'],[ub.length,'Used by','Applications that need it'],[depSys(a),'Affected if it fails','Direct and indirect'],[depCrit(a),'Critical among them','Rated Critical']].map(([n,l,s])=>'<div class="bkc"><b>'+n+'</b><span>'+l+'</span><small>'+s+'</small></div>').join('')+'</div>';
-  const x=a,nv='<span class="nv">Not set</span>',V=(v)=>v||v===0?esc(String(v)):nv;
+  const x=a,nv='<span class="nv">Not set</span>',V=(v)=>v||v===0?esc(String(v)):nv,dyn=!!(FORM&&SET&&SET.layout!=='standard');
   const grp=(t,rows,cls)=>panel(t,'',rows.map(([k,v,raw])=>kvr(k,raw?v:V(v))).join(''),'');
-  h+='<div class="bgrid">'+
+  const cur=
    '<div class="b4 acol">'+grp('Application identification',[['Application code',x.code],['Environment',x.env],['Application version',a.ver],['Development type',a.dev==='Not classified'?'':a.dev],['Application vendor',a.vendor]])+grp('Application lifecycle and supportability',[['Lifecycle status',x.life],['Current version',a.cur],['Latest version (vendor)',a.latest],['No. of versions behind',a.dev==='Third-party'?a.behind:''],['Vendor support status',a.vs],['End of support (EOS) date',a.eos?fd(a.eos)+(days(a.eos)<0?' · '+Math.abs(days(a.eos))+' days ago':''):''],['End of life (EOL) date',a.eol?fd(a.eol):'']])+'</div>'+
    '<div class="b4 acol">'+grp('Ownership and support',[['Application owner',a.owner],['Business owner',x.bowner],['Support group',x.sg],['L2 resolver group',x.l2],['L3 resolver group',x.l3],['Support coverage mode',x.cov]])+grp('Technology risk',[['Technology risk level',x.trl],['Risk treatment',x.rt],['Risk acceptance status',raExpired(a)?'Expired':a.ra],['Risk acceptance expiry',a.raExp?fd(a.raExp):''],['Infrastructure risk',a.infra?'<span class="pill r">Yes</span>':'No',1]].concat(a.infra?[['Infrastructure risk notes',a.infraNote]]:[]))+'</div>'+
    '<div class="b4 acol">'+grp('Business criticality and resilience',[['Business criticality',a.crit||a.critRaw],['Justification',x.just]])+grp('Financial management',[['Opex cost',a.opex===''?'':money(a.opex)]])+grp('Governance and data quality',[['Data acceptance status (CI)',x.das],['Recertification frequency',x.rf],['Next recertification',a.recert?fd(a.recert)+(recertLate(a)?' · overdue':''):''],['Recertification status',recertLate(a)?'Overdue':x.rs]],'')+'</div>'+
-   panel('Description and technology stack','',kvr('Description',x.desc?esc(x.desc):nv)+kvr('Technology stack',x.stack?esc(x.stack):nv),'b12 txt')+
+   panel('Description and technology stack','',kvr('Description',x.desc?esc(x.desc):nv)+kvr('Technology stack',x.stack?esc(x.stack):nv),'b12 txt');
+  h+='<div class="bgrid">'+(dyn?formGroupsHTML(a):cur)+
    panel('Depends on',dp.length+(dp.length===1?' application':' applications'),tbl(dp)||'<p class="bnote" style="padding:16px 18px">Does not depend on another application.</p>','b12')+
    panel('Used by',ub.length+(ub.length===1?' application':' applications'),tbl(ub)||'<p class="bnote" style="padding:16px 18px">No other application depends on it.</p>','b12')+'</div>';
   return h;
@@ -173,30 +207,42 @@ function rounded(pts,r){let d='M'+pts[0][0]+' '+pts[0][1];for(let i=1;i<pts.leng
 function vMap(a){
   const s=Store.get(),mdir=s.mdir,mdepth=s.mdepth;
   const lv=f=>{const seen=new Set([a.id]),out=[];let cur=[a];for(let d=0;d<mdepth;d++){const nx=[];cur.forEach(x=>f(x).forEach(b=>{if(!seen.has(b.id)){seen.add(b.id);nx.push(b)}}));if(!nx.length)break;nx.sort((p,q)=>p.name.localeCompare(q.name));out.push(nx);cur=nx}return out};
-  const up=mdir==='down'?[]:lv(usedBy),dn=mdir==='up'?[]:lv(dependsOn),cols=[],labels=[];
+  let up=mdir==='down'?[]:lv(usedBy),dn=mdir==='up'?[]:lv(dependsOn);
+  /* In a circular dependency an application is on both sides. Show it once, on the side where it is nearer. */
+  const dU=new Map(),dD=new Map();up.forEach((l,i)=>l.forEach(n=>dU.set(n.id,i)));dn.forEach((l,i)=>l.forEach(n=>dD.set(n.id,i)));
+  up=up.map(l=>l.filter(n=>!dD.has(n.id)||dU.get(n.id)<dD.get(n.id)));dn=dn.map(l=>l.filter(n=>!dU.has(n.id)||dD.get(n.id)<=dU.get(n.id)));
+  while(up.length&&!up[up.length-1].length)up.pop();while(dn.length&&!dn[dn.length-1].length)dn.pop();
+  const cols=[],labels=[];
   up.slice().reverse().forEach((l,i)=>{cols.push(l);labels.push(up.length-i===1?'Used by':'Used by · step '+(up.length-i))});cols.push([a]);labels.push('Selected');dn.forEach((l,i)=>{cols.push(l);labels.push(i===0?'Depends on':'Depends on · step '+(i+1))});
   const W=240,H=58,GX=150,GY=18,PX=28,PY=56,pos={},colOf={};
   cols.forEach((l,c)=>l.forEach((n,r)=>{pos[n.id]={x:PX+c*(W+GX),y:PY+r*(H+GY)};colOf[n.id]=c}));
   const boxBottom=PY+Math.max(...cols.map(c=>c.length))*(H+GY),edges=[];
-  Object.keys(pos).forEach(n=>BYID[n].deps.forEach(m=>{if(pos[m]&&colOf[n]<colOf[m])edges.push({f:n,t:m,c1:colOf[n],c2:colOf[m]})}));
+  /* fwd: next column. skip: further right, routed along the bottom. back and same: loop back to an earlier or the same column, drawn dashed. */
+  Object.keys(pos).forEach(n=>BYID[n].deps.forEach(m=>{if(pos[m]){const c1=colOf[n],c2=colOf[m];edges.push({f:n,t:m,c1,c2,k:c1<c2?(c2-c1>1?'skip':'fwd'):(c1===c2?'same':'back')})}}));
   /* each gutter gets its own vertical lane per edge, so lines never share a track or cross a box */
-  const lanes={};edges.forEach(e=>{[e.c1,e.c2-1].forEach(g=>{(lanes[g]=lanes[g]||[]).push(e)})});
+  const gA=e=>e.k==='back'?e.c1-1:e.c1,gB=e=>e.k==='fwd'||e.k==='skip'?e.c2-1:e.c2;
+  const lanes={};edges.forEach(e=>{const gs=e.k==='same'||(e.k==='back'&&e.c1-e.c2===1)?[e.c1-(e.k==='back'?1:0)]:[gA(e),gB(e)];gs.forEach(g=>{(lanes[g]=lanes[g]||[]).push(e)})});
   Object.keys(lanes).forEach(g=>lanes[g].sort((p,q)=>pos[p.f].y-pos[q.f].y||pos[p.t].y-pos[q.t].y));
-  edges.forEach(e=>{const ga=lanes[e.c1],gb=lanes[e.c2-1];const stepA=Math.min(14,(GX-44)/Math.max(ga.length,1)),stepB=Math.min(14,(GX-44)/Math.max(gb.length,1));e.xa=PX+e.c1*(W+GX)+W+22+ga.indexOf(e)*stepA;e.xb=PX+(e.c2-1)*(W+GX)+W+22+gb.indexOf(e)*stepB});
-  const skips=edges.filter(e=>e.c2-e.c1>1);skips.forEach((e,i)=>{e.ly=boxBottom+10+i*10});
-  const width=PX*2+cols.length*W+(cols.length-1)*GX,height=boxBottom+(skips.length?skips.length*10+22:12);
+  const lx=(g,e)=>{const l=lanes[g];return PX+g*(W+GX)+W+22+l.indexOf(e)*Math.min(14,(GX-44)/Math.max(l.length,1))};
+  edges.forEach(e=>{e.adj=e.k==='same'||(e.k==='back'&&e.c1-e.c2===1);e.xa=lx(e.k==='same'?e.c1:gA(e),e);e.xb=e.adj?e.xa:lx(gB(e),e)});
+  const lower=edges.filter(e=>e.k==='skip'||(e.k==='back'&&!e.adj));lower.forEach((e,i)=>{e.ly=boxBottom+10+i*10});
+  const lastGutter=cols.length-1,padR=edges.some(e=>(e.k==='same'||e.k==='back')&&(gB(e)===lastGutter))?44:0;
+  const width=PX*2+cols.length*W+(cols.length-1)*GX+padR,height=boxBottom+(lower.length?lower.length*10+22:12),loops=edges.filter(e=>e.k==='back'||e.k==='same').length;
   const paths=edges.map(e=>{const x1=pos[e.f].x+W,y1=pos[e.f].y+H/2,x2=pos[e.t].x,y2=pos[e.t].y+H/2;let pts;
-    if(e.c2-e.c1===1){pts=Math.abs(y1-y2)<1?[[x1,y1],[x2-3,y2]]:[[x1,y1],[e.xa,y1],[e.xa,y2],[x2-3,y2]]}
-    else pts=[[x1,y1],[e.xa,y1],[e.xa,e.ly],[e.xb,e.ly],[e.xb,y2],[x2-3,y2]];
-    return '<path class="e" data-f="'+esc(e.f)+'" data-t="'+esc(e.t)+'" d="'+rounded(pts,9)+'" fill="none" stroke="var(--blue)" stroke-opacity=".5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ar)"/>'}).join('');
+    if(e.k==='fwd'){pts=Math.abs(y1-y2)<1?[[x1,y1],[x2-3,y2]]:[[x1,y1],[e.xa,y1],[e.xa,y2],[x2-3,y2]]}
+    else if(e.k==='skip')pts=[[x1,y1],[e.xa,y1],[e.xa,e.ly],[e.xb,e.ly],[e.xb,y2],[x2-3,y2]];
+    else if(e.k==='same'){const sx=pos[e.f].x+W,ex=pos[e.t].x+W+3;pts=[[sx,y1+16],[e.xa,y1+16],[e.xa,y2+16],[ex,y2+16]]}
+    else if(e.adj){const sx=pos[e.f].x,ex=pos[e.t].x+W+3;pts=Math.abs(y1-y2)<1?[[sx,y1+16],[ex,y2+16]]:[[sx,y1+16],[e.xa,y1+16],[e.xa,y2+16],[ex,y2+16]]}
+    else{const sx=pos[e.f].x,ex=pos[e.t].x+W+3;pts=[[sx,y1+16],[e.xa,y1+16],[e.xa,e.ly],[e.xb,e.ly],[e.xb,y2+16],[ex,y2+16]]}
+    return '<path class="e" data-f="'+esc(e.f)+'" data-t="'+esc(e.t)+'" d="'+rounded(pts,9)+'" fill="none" stroke="var(--blue)" stroke-opacity=".5" stroke-width="1.8" stroke-linejoin="round"'+(e.k==='back'||e.k==='same'?' stroke-dasharray="5 4"':'')+' marker-end="url(#ar)"/>'}).join('');
   const z=s.zoom;
-  return '<button class="crumbs" data-do="app:'+a.slug+'">'+ic('back')+esc(a.name)+'</button><div class="top"><h1 class="large" id="lt">Dependencies</h1></div><p class="subt">Arrows point from an application to the one it depends on. Hover a box to follow its lines, select it to re-centre.</p><div class="fbar"><div class="cbx" id="cbx"><span class="cbi">'+ic('search')+'</span><input id="mpick" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cbl" autocomplete="off" spellcheck="false" placeholder="Type to find an application" value="'+esc(a.name)+'" data-cur="'+esc(a.name)+'"><span class="cbn">'+APPS.length+' apps</span><div class="cbl" id="cbl" role="listbox" hidden></div></div><div class="seg" role="group" aria-label="Direction">'+[['both','Both'],['up','Used by'],['down','Depends on']].map(([k,l])=>'<button data-do="mdir:'+k+'" class="'+(mdir===k?'on':'')+'">'+l+'</button>').join('')+'</div><div class="seg" role="group" aria-label="Steps">'+[1,2,3].map(n=>'<button data-do="mdepth:'+n+'" class="'+(mdepth===n?'on':'')+'">'+n+(n===1?' step':' steps')+'</button>').join('')+'</div><span class="spacer"></span><div class="zoom" role="group" aria-label="Zoom"><button data-do="zoom:out" aria-label="Zoom out">−</button><button data-do="zoom:fit" aria-label="Fit to width">Fit</button><button data-do="zoom:in" aria-label="Zoom in">+</button></div></div>'+
-  '<div class="mapwrap" id="mapwrap"><div class="mapz" id="mapz" data-w="'+width+'" data-h="'+height+'"><div class="mapin" id="mapin" style="width:'+width+'px;height:'+height+'px"><svg width="'+width+'" height="'+height+'" aria-hidden="true"><defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L8 4.5L0 9z" fill="var(--blue)" fill-opacity=".8"/></marker></defs>'+paths+'</svg>'+cols.map((c,i)=>'<div class="mh" style="left:'+(PX+i*(W+GX))+'px">'+labels[i]+'</div>').join('')+cols.map(c=>c.map(n=>'<button class="mn'+(n===a?' foc':'')+'" data-n="'+n.id+'" style="left:'+pos[n.id].x+'px;top:'+pos[n.id].y+'px;--c:'+STC[support(n)]+'" data-do="mapc:'+n.slug+'"><b>'+esc(n.name)+'</b><small>'+esc(support(n))+' · '+esc(n.crit||'Not set')+'</small></button>').join('')).join('')+'</div></div></div>'+(cols.length===1?'<p class="subt" style="margin-top:12px">No recorded dependencies in this direction.</p>':'');
+  return '<button class="crumbs" data-do="app:'+a.slug+'">'+ic('back')+esc(a.name)+'</button><div class="top"><h1 class="large" id="lt">Dependencies</h1></div><p class="subt">Arrows point from an application to the one it depends on. Hover a box to follow its lines, select it to re-centre.</p><div class="fbar"><div class="cbx" id="cbx"><span class="cbi">'+ic('search')+'</span><input id="mpick" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="cbl" autocomplete="off" spellcheck="false" placeholder="Type to find an application" value="'+esc(a.name)+'" data-cur="'+esc(a.name)+'"><span class="cbn">'+APPS.length+' apps</span><div class="cbl" id="cbl" role="listbox" hidden></div></div><div class="seg" role="group" aria-label="Direction">'+[['both','Both'],['up','Used by'],['down','Depends on']].map(([k,l])=>'<button data-do="mdir:'+k+'" class="'+(mdir===k?'on':'')+'">'+l+'</button>').join('')+'</div><div class="seg" role="group" aria-label="Steps">'+[1,2,3,4,5].map(n=>'<button data-do="mdepth:'+n+'" class="'+(mdepth===n?'on':'')+'">'+n+(n===1?' step':' steps')+'</button>').join('')+'</div><button class="cbtn rf" data-do="refresh" aria-label="Refresh dependency data" title="Refresh">'+ic('redo')+'</button><span class="spacer"></span><div class="zoom" role="group" aria-label="Zoom"><button data-do="zoom:out" aria-label="Zoom out">−</button><button data-do="zoom:fit" aria-label="Fit to width">Fit</button><button data-do="zoom:in" aria-label="Zoom in">+</button></div></div>'+
+  '<div class="mapwrap" id="mapwrap"><div class="mapz" id="mapz" data-w="'+width+'" data-h="'+height+'"><div class="mapin" id="mapin" style="width:'+width+'px;height:'+height+'px"><svg width="'+width+'" height="'+height+'" aria-hidden="true"><defs><marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0 0L8 4.5L0 9z" fill="var(--blue)" fill-opacity=".8"/></marker></defs>'+paths+'</svg>'+cols.map((c,i)=>'<div class="mh" style="left:'+(PX+i*(W+GX))+'px">'+labels[i]+'</div>').join('')+cols.map(c=>c.map(n=>'<button class="mn'+(n===a?' foc':'')+'" data-n="'+n.id+'" style="left:'+pos[n.id].x+'px;top:'+pos[n.id].y+'px;--c:'+STC[support(n)]+'" data-do="mapc:'+n.slug+'"><b>'+esc(n.name)+'</b><small>'+esc(support(n))+' · '+esc(n.crit||'Not set')+'</small></button>').join('')).join('')+'</div></div></div>'+(cols.length===1?'<p class="subt" style="margin-top:12px">No recorded dependencies in this direction.</p>':'')+(loops?'<p class="subt" style="margin-top:12px">Dashed lines go back to an application shown further left or in the same column, for example when two applications depend on each other.</p>':'');
 }
 function applyZoom(){
   const z=$('#mapz'),w=$('#mapwrap');if(!z||!w)return;const W=+z.dataset.w,H=+z.dataset.h;let k=Store.get().zoom;
-  const fit=Math.max(.3,Math.min(1.25,(w.clientWidth-2)/W));window.__fitz=fit;if(k==='fit')k=fit;
-  w.classList.toggle('isfit',Store.get().zoom==='fit');document.querySelectorAll('.zoom [data-do="zoom:fit"]').forEach(b=>b.classList.toggle('on',Store.get().zoom==='fit'));
+  const raw=(w.clientWidth-2)/W,fit=Math.max(.4,Math.min(1.25,raw));window.__fitz=fit;if(k==='fit')k=fit;
+  w.classList.toggle('isfit',Store.get().zoom==='fit'&&raw>=.4);document.querySelectorAll('.zoom [data-do="zoom:fit"]').forEach(b=>b.classList.toggle('on',Store.get().zoom==='fit'));
   $('#mapin').style.transform='scale('+k+')';z.style.width=(W*k)+'px';z.style.height=(H*k)+'px';
 }
 addEventListener('resize',applyZoom);if(window.ResizeObserver)new ResizeObserver(()=>applyZoom()).observe(document.body);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(applyZoom);
@@ -212,7 +258,7 @@ function shell(r){
 }
 function route(){
   const h=location.hash.slice(1)||'overview';let r=h,html;
-  COLOPEN=false;
+  COLOPEN=false;saveView();
   if(LOADERR){shell(h==='portfolio'||h==='apps'||h==='map'?h:'overview');showMsg(LOADERR.t,LOADERR.b,LOADERR.retry);return}
   if(/^app-\d+$/.test(h)&&BYID[h.slice(4)]){r='apps';html=vApp(BYID[h.slice(4)])}
   else if(/^map-\d+$/.test(h)&&BYID[h.slice(4)]){r='map';html=vMap(BYID[h.slice(4)])}
@@ -253,7 +299,7 @@ function act(d,el){
   else if(k==='csv'){downloadCsv(v==='pv'?pvRows():listRows().rows,v==='pv'?'portfolio':'applications',v==='pv'?[]:((COLS||(COLS=loadCols())).wi.map(r=>[(catalogMap().get(r)||r)+' (field)',a=>rawCell(a,r)])))}
   else if(k==='map'||k==='mapc'){go('#map-'+v)}
   else if(k==='mdir'){Store.set({mdir:v});route()}
-  else if(k==='mdepth'){Store.set({mdepth:+v});route()}
+  else if(k==='mdepth'){Store.set({mdepth:Math.max(1,Math.min(5,Math.round(+v)||3))});route()}
   else if(k==='zoom'){const z=Store.get().zoom;const cur=z==='fit'?(window.__fitz||1):z;Store.set({zoom:v==='fit'?'fit':Math.max(.4,Math.min(1.6,+(cur+(v==='in'?.15:-.15)).toFixed(2)))});applyZoom()}
   else if(k==="refresh"){refresh(el)}
   else if(k==="reload"){location.reload()}
@@ -277,11 +323,44 @@ document.addEventListener('change',e=>{
   else if(e.target.id&&e.target.id.startsWith('sc-')){const mm={'sc-st':'st','sc-ty':'ty','sc-un':'un','sc-cr':'cr'}[e.target.id];if(mm){Store.set({sc:Object.assign({},Store.get().sc||{},{[mm]:e.target.value})});route()}}
 });
 document.addEventListener('mouseover',e=>{const n=e.target.closest&&e.target.closest('.mn'),m=$('.mapin');if(!m)return;m.classList.toggle('hov',!!n);m.querySelectorAll('path.e').forEach(p=>p.classList.toggle('hl',!!n&&(p.dataset.f===n.dataset.n||p.dataset.t===n.dataset.n)))});
+Store.sub(()=>saveView());
 addEventListener('hashchange',()=>{if(location.hash==='#apps'&&!FILTER)Store.set({q:'',type:''});route()});
 /* ---------- start ---------- */
 let SET=null,LOADERR=null;
 function showMsg(title,body,retry){
   $('#page').innerHTML='<section class="bp"><div class="denied">'+ic('warn')+'<b>'+esc(title)+'</b><p>'+esc(body)+'</p>'+(retry?'<button class="cbtn fill" data-do="reload">Try again</button>':'')+'</div></section>';
+}
+/* ---------- keep the page and view settings across a browser refresh ----------
+   Azure DevOps rebuilds this frame from its start address on F5, so the frame's own #hash is lost.
+   The current page and view settings are kept in sessionStorage (this tab only) and put back on load. */
+const stKey=()=>{try{return 'it-atlas-view-'+ctx().project.id}catch(e){return 'it-atlas-view'}};
+function saveView(){
+  try{
+    if(LOADERR)return;
+    const s=Store.get(),o={};['q','type','mdir','mdepth','zoom','pvBy','pvSort','pvScope','pvOpen','sc','mxSel'].forEach(k=>{if(s[k]!==undefined)o[k]=s[k]});
+    sessionStorage.setItem(stKey(),JSON.stringify({h:location.hash.slice(1)||'overview',s:o}));
+  }catch(e){}
+}
+const validRoute=h=>/^(overview|portfolio|apps|map)$/.test(h)||(/^(app|map)-\d+$/.test(h)&&!!BYID[h.split('-')[1]]);
+function restoreView(){
+  let v=null;try{v=JSON.parse(sessionStorage.getItem(stKey())||'null')}catch(e){}
+  if(!v||typeof v!=='object')return;
+  const cur=location.hash.slice(1);
+  if(cur&&cur!==v.h)return;
+  const s=v.s&&typeof v.s==='object'?v.s:{},p={},str=x=>typeof x==='string'?x.slice(0,200):undefined;
+  if(str(s.q)!==undefined)p.q=s.q.slice(0,200);
+  if(['','Third-party','In-house'].includes(s.type))p.type=s.type;
+  if(['both','up','down'].includes(s.mdir))p.mdir=s.mdir;
+  if(Number.isInteger(s.mdepth)&&s.mdepth>=1&&s.mdepth<=5)p.mdepth=s.mdepth;
+  if(s.zoom==='fit'||(typeof s.zoom==='number'&&s.zoom>=.4&&s.zoom<=1.6))p.zoom=s.zoom;
+  if(['unit','owner'].includes(s.pvBy))p.pvBy=s.pvBy;
+  if(['risk','total','name'].includes(s.pvSort))p.pvSort=s.pvSort;
+  if(['all','tp','crit'].includes(s.pvScope))p.pvScope=s.pvScope;
+  if(Array.isArray(s.pvOpen))p.pvOpen=s.pvOpen.filter(x=>typeof x==='string').slice(0,200).map(x=>x.slice(0,200));
+  if(s.sc&&typeof s.sc==='object'){const c={};['st','ty','un','cr'].forEach(k=>{if(typeof s.sc[k]==='string')c[k]=s.sc[k].slice(0,200)});p.sc=c}
+  if(str(s.mxSel)!==undefined)p.mxSel=s.mxSel.slice(0,40);
+  Store.set(p);
+  if(!cur&&v.h&&v.h!=='overview'&&validRoute(v.h))history.replaceState(null,'','#'+v.h);
 }
 async function boot(){
   LOADERR=null;SET=await loadSettings();BR=SET.brand;CURRENCY=SET.currency;applyBrand(BR);
@@ -299,7 +378,7 @@ async function boot(){
     shell('overview');showMsg(LOADERR.t,LOADERR.b,1);return;
   }
   if(!r.shown){LOADERR={t:'No '+SET.wit+' work items yet',b:'There are no open "'+SET.wit+'" work items in '+r.project+'. Create some, or choose another project or work item type in Project settings > IT ATLAS settings.',retry:1};shell('overview');showMsg(LOADERR.t,LOADERR.b,1);return}
-  route();
+  restoreView();route();
 }
 /* ---------- type-to-find application picker ---------- */
 (function(){
