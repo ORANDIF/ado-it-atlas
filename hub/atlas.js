@@ -99,16 +99,23 @@ function formGroupsHTML(a){
   const label=(c)=>c.label||(FMETA[c.ref]&&FMETA[c.ref].name)||c.ref.split('.').pop();
   const isLong=c=>LONGT.has((FMETA[c.ref]||{}).type)||/Html/i.test(c.type)||LONGT.has(ftypeOf(c.ref,(a.raw||{})[c.ref]));
   const gs=FORM.map(g=>({g,rows:g.controls.filter(c=>!FORM_SKIP.has(c.ref)&&!/^WEF_/.test(c.ref.split('.').pop()))})).filter(x=>x.rows.length);
-  const pages=[...new Set(gs.map(x=>x.g.page))],bySection=gs.some(x=>x.g.sec>=0);
+  const pages=[...new Set(gs.map(x=>x.g.page))];
   const render=(x,cls)=>panel(esc(x.g.label||x.g.page||'Details'),pages.length>1&&x.g.label&&x.g.page&&x.g.page!==pages[0]?esc(x.g.page):'',x.rows.map(c=>kvr(esc(label(c)),fieldValueHTML(a,c.ref))).join(''),cls||'');
-  const cols=[[],[],[]],load=[0,0,0],wide=[];
-  gs.forEach(x=>{
-    if(x.rows.every(isLong)){wide.push(x);return}
-    const w=1+x.rows.reduce((n,c)=>n+(isLong(c)?4:1),0);
-    let k=0;if(bySection&&x.g.sec>=0)k=Math.min(x.g.sec,2);else for(let i=1;i<3;i++)if(load[i]<load[k])k=i;
-    cols[k].push(render(x));load[k]+=w;
-  });
-  return cols.filter(c=>c.length).map(c=>'<div class="b4 acol">'+c.join('')+'</div>').join('')+wide.map(x=>render(x,'b12 txt')).join('');
+  const flow=[],wide=[];
+  gs.forEach(x=>{if(x.rows.every(isLong))wide.push(x);else flow.push(x)});
+  /* Keep the form's order and cut it into 3, 2 or 1 columns of near equal height, so cards line up with no empty space inside them.
+     Three columns are used only when no card would need to stretch by more than half a row. */
+  const wt=x=>1.2+x.rows.reduce((q,c)=>q+(isLong(c)?3:1),0),n=flow.length,pre=[0];
+  flow.forEach(x=>pre.push(pre[pre.length-1]+wt(x)));
+  const split=cuts=>{const b=[0].concat(cuts,[n]),h=[];for(let k=0;k<b.length-1;k++)h.push(pre[b[k+1]]-pre[b[k]]);const mx=Math.max(...h);return {b,mx,stretch:mx/Math.min(...h)}};
+  const tryK=K=>{let best=null;const take=c=>{const r=split(c);if(!best||r.stretch<best.stretch-1e-9||(Math.abs(r.stretch-best.stretch)<1e-9&&r.mx<best.mx))best=r};
+    if(K===1)take([]);else if(K===2)for(let a=1;a<n;a++)take([a]);else for(let a=1;a<n-1;a++)for(let c=a+1;c<n;c++)take([a,c]);return best};
+  let pick=null;for(const K of [3,2,1]){if(K>n)continue;const r=tryK(K);if(r&&(r.stretch<=1.5||K===1)){pick=r;break}}
+  const cols=[];if(pick)for(let k=0;k<pick.b.length-1;k++)cols.push(flow.slice(pick.b[k],pick.b[k+1]));
+  const K=cols.length;
+  const span=K===3?'b4':K===2?'b6':'b12';
+  const card=x=>render(x,'').replace('<section class="bp','<section style="flex-grow:'+x.rows.length+'" class="bp');
+  return cols.filter(c=>c.length).map(c=>'<div class="'+span+' acol">'+c.map(card).join('')+'</div>').join('')+wide.map(x=>render(x,'b12 txt')).join('');
 }
 function vApp(a){
   const ub=usedBy(a),dp=dependsOn(a),wr=why(a);
