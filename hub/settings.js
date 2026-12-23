@@ -58,16 +58,16 @@ function connPrev(){
 }
 function connPanel(){
   const c=DRAFT.conn,sel=(id,v,o)=>'<select class="sel" id="'+id+'" aria-label="'+id+'">'+o.map(([k,t])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>';
-  const rows=c.modes.map((m,i)=>'<div class="cmr"><input class="tf" data-cm="n:'+i+'" value="'+esc(m.n)+'" maxlength="30" placeholder="Mode, for example ESB" aria-label="Mode name"><input class="tf" data-cm="a:'+i+'" value="'+esc(m.a)+'" maxlength="80" placeholder="Application name (optional)" aria-label="Application name"><select class="sel" data-cm="c:'+i+'" aria-label="Colour">'+Object.entries(CONN_PAL).map(([k,p])=>'<option value="'+k+'"'+(k===m.c?' selected':'')+'>'+p[3]+'</option>').join('')+'</select><button class="cbtn" data-do="cm-rm:'+i+'" aria-label="Remove mode">Remove</button></div>').join('');
+  const rows=c.modes.map((m,i)=>'<div class="cmr"><input class="tf" data-cm="n:'+i+'" value="'+esc(m.n)+'" maxlength="30" placeholder="Mode, for example ESB" aria-label="Mode name"><input class="tf" data-cm="a:'+i+'" value="'+esc(m.a)+'" maxlength="80" placeholder="Work item ID, for example 1234" aria-label="Application work item ID or name"><select class="sel" data-cm="c:'+i+'" aria-label="Colour">'+Object.entries(CONN_PAL).map(([k,p])=>'<option value="'+k+'"'+(k===m.c?' selected':'')+'>'+p[3]+'</option>').join('')+'</select><button class="cbtn" data-do="cm-rm:'+i+'" aria-label="Remove mode">Remove</button></div>').join('');
   setTimeout(connPrev,0);
   return panel('Connection modes','how a dependency is routed, shown as a tag on the map and lists',
     '<div class="sbody"><p class="bnote">On the application that <b>depends</b> on another, open Related Work, edit the Predecessor link, and type only the mode in its comment, for example <b>ESB</b>. Use a comma for several, for example <b>ESB, Direct</b>. A link with no comment is treated as direct. On the map the tag sits inside the box of the connected application. In the Depends on and Used by lists it follows the name. Text that matches no mode here shows only in those lists, as a warning.</p>'+
-    '<div class="cmh"><span>Mode</span><span>Application (matches by name, optional)</span><span>Colour</span><span></span></div>'+(rows||'<p class="bnote">No modes yet. Links keep working and show no tag.</p>')+
+    '<div class="cmh"><span>Mode</span><span>Application (work item ID or name, optional)</span><span>Colour</span><span></span></div>'+(rows||'<p class="bnote">No modes yet. Links keep working and show no tag.</p>')+
     '<div class="sfoot" style="border:0;padding:8px 0 0"><button class="cbtn" data-do="cm-add"'+(c.modes.length>=12?' disabled':'')+'>Add mode</button></div></div>'+
     fr('Tag wording','“via ESB”, “ESB” or “Through ESB”.',sel('cstyle',c.style,[['via','via ESB'],['plain','ESB'],['through','Through ESB']]))+
     fr('When there are several','Separator between modes.',sel('csep',c.sep,[['plus','via ESB + Kafka'],['comma','via ESB, Kafka']]))+
     fr('Direct links','When to show “direct” as a tag. Direct is understood when the comment is empty or says Direct.',sel('cdir',c.direct,[['combined','Next to a mode only'],['always','Always'],['never','Never']]))+
-    '<div class="sbody"><div class="cmh"><span>Preview</span></div><div id="cprev"></div><p class="bnote">If a mode has an application name, that application’s page lists every connection through it.</p></div>','b12');
+    '<div class="sbody"><div class="cmh"><span>Preview</span></div><div id="cprev"></div><p class="bnote">If a mode has an application, that application’s page lists every connection through it and shows a “Connection mode” tag, so you can see the match worked. A work item ID matches exactly; a name matches the application title.</p></div>','b12');
 }
 async function loadLists(){await loadTypes();await loadFields()}
 async function save(){

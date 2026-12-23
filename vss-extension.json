@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "it-atlas",
   "publisher": "ORANDIF",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "name": "IT ATLAS",
   "description": "Read-only application CMDB and IT governance for Azure DevOps. Shows support status, lifecycle risk, governance and dependencies from Application CI work items. Never changes a work item.",
   "public": true,

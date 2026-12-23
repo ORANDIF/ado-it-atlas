@@ -43,3 +43,5 @@ The map shows each column's count, a one-line total under the title, and one tru
 ## Connection modes
 
 To show how a dependency is routed, type the mode in the comment of the Predecessor link on the application that depends on the other, for example ESB or ESB, Direct. Modes are set in Settings (Connection modes). The tag appears on the Dependencies map and in the Depends on and Used by lists. If a mode has an application name, that application's page lists every connection through it and what breaks if it fails. A link with no comment is treated as direct. On the map the tag sits inside the box of the connected application. Text that matches no mode is flagged only in the lists, never on the map.
+
+In Settings, the application of a connection mode can be a work item ID (exact) or the application title. The matched application shows a Connection mode tag at the top of its page.

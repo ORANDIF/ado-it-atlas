@@ -121,7 +121,8 @@ function vApp(a){
   const ub=usedBy(a),dp=dependsOn(a),wr=why(a);
   const tbl=(l,dir)=>l.length?'<table class="bt lk"><tbody>'+l.map(b=>'<tr class="clk" data-do="app:'+b.slug+'" tabindex="0"><td>'+RPILL(b)+'</td><td><b>'+esc(b.name)+'</b>'+(dir==='dep'?linkTag(a.id,b.id):linkTag(b.id,a.id))+'<small class="sb">'+esc(b.unit)+'</small></td><td>'+pillC(b)+'</td><td class="chc">'+ic('chev','ch')+'</td></tr>').join('')+'</tbody></table>':null;
   let h=pageHead(esc(a.name),esc(a.unit)+(a.owner?' · Owner '+esc(a.owner):'')+(a.vendor?' · '+esc(a.vendor):''),'<button class="cbtn fill" data-do="map:'+a.slug+'">'+ic('graph')+'Dependencies</button>','<button class="crumbs" data-do="back">'+ic('back')+'Applications</button>');
-  h+='<div class="chipsrow">'+RPILL(a)+pillC(a)+pillT(a)+'</div>';
+  const cmode=connMode(a);
+  h+='<div class="chipsrow">'+RPILL(a)+pillC(a)+pillT(a)+(cmode?'<span class="ctag" style="margin:0;color:'+CONN_PAL[cmode.c][0]+';background:'+CONN_PAL[cmode.c][1]+';border-color:'+CONN_PAL[cmode.c][2]+'" title="Connections through this application are listed below">Connection mode: '+esc(cmode.n)+'</span>':'')+'</div>';
   h+=wr.length?'<div class="banner"><span class="tint-r">'+ic('warn')+'</span><div><b>Needs attention</b>'+wr.map(x=>'<div>'+esc(x)+'</div>').join('')+'</div></div>':'<div class="banner ok"><span class="tint-g">'+ic('check')+'</span><div><b>No issues found</b><div>Support, risk acceptance and recertification all look fine.</div></div></div>';
   h+='<div class="bk">'+[[dp.length,'Depends on','Applications it needs'],[ub.length,'Used by','Applications that need it'],[depSys(a),'Affected if it fails','Direct and indirect'],[depCrit(a),'Critical among them','Rated Critical']].map(([n,l,s])=>'<div class="bkc"><b>'+n+'</b><span>'+l+'</span><small>'+s+'</small></div>').join('')+'</div>';
   const x=a,nv='<span class="nv">Not set</span>',V=(v)=>v||v===0?esc(String(v)):nv,dyn=!!(FORM&&SET&&SET.layout!=='standard');
@@ -214,7 +215,7 @@ function rounded(pts,r){let d='M'+pts[0][0]+' '+pts[0][1];for(let i=1;i<pts.leng
 /* Connection tag for "f depends on t", from the link comment */
 const CN=()=>(SET&&SET.conn)||DEF_CONN;
 const linkTag=(f,t)=>{const c=LINKC[f+'>'+t];return c?connTag(parseConn(c,CN()),CN()):connTag({modes:[],direct:false,unknown:[]},CN())};
-const connMode=a=>CN().modes.find(m=>(m.a||m.n).toLowerCase()===String(a.name).toLowerCase());
+const connMode=a=>CN().modes.find(m=>{const k=String(m.a||m.n).trim();return /^\d+$/.test(k)?String(a.id)===k:k.toLowerCase()===String(a.name).toLowerCase()});
 function connPanel(a){
   const m=connMode(a);if(!m)return '';const cn=CN(),rows=[];
   Object.keys(LINKC).forEach(k=>{const [f,t]=k.split('>'),p=parseConn(LINKC[k],cn);if(p.modes.includes(m)&&BYID[f]&&BYID[t])rows.push({f:BYID[f],t:BYID[t],alt:p.direct})});
