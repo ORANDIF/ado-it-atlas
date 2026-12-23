@@ -39,3 +39,7 @@ The application page follows the work item form. Groups and fields are read from
 A colour key sits under the map. Administrators choose up to two extra details for each box in Settings (Dependencies map). An application that is part of a loop is shown again as a dashed box, so every column is a true number of steps.
 
 The map shows each column's count, a one-line total under the title, and one trunk line per box. Links between two boxes in the same column are faint dashed lines. A tick box under the map switches them on or off. They are on for small maps and off for large ones, and always appear when you hover either box.
+
+## Connection modes
+
+To show how a dependency is routed, type the mode in the comment of the Predecessor link on the application that depends on the other, for example ESB or ESB, Direct. Modes are set in Settings (Connection modes). The tag appears on the Dependencies map and in the Depends on and Used by lists. If a mode has an application name, that application's page lists every connection through it and what breaks if it fails. A link with no comment is treated as direct. Text that matches no mode shows as a warning tag.

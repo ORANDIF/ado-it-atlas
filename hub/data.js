@@ -25,14 +25,42 @@ const SKEY='it-atlas-settings';
 const LOGO_RE=/^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+\/]+={0,2}$/;
 const CUR_RE=/^[A-Za-z0-9$€£¥ .\-]{0,8}$/;
 const DEFAULT_LOGO='../images/logo.png';
-const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',layout:'form',mapinfo:['std:crit'],brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
+/* Connection modes: the middleware or route a dependency goes through, typed in the Predecessor link comment. */
+const CONN_PAL={purple:['#5b3fb0','#efeafc','#cfc3f1','Purple'],green:['#0b6b52','#e3f6ef','#b6e3d3','Green'],blue:['#1f5fa8','#e6f0fb','#bcd6f2','Blue'],orange:['#9a4a08','#fdeedd','#f3cfa6','Orange'],pink:['#a1296b','#fbe7f2','#f0bfd9','Pink'],teal:['#0e6b73','#e0f4f6','#aee0e5','Teal']};
+const DEF_CONN={modes:[{n:'ESB',a:'',c:'purple'},{n:'Kong',a:'',c:'green'},{n:'Kafka',a:'',c:'blue'}],style:'via',sep:'plus',direct:'combined'};
+function cleanConn(c){
+  c=c&&typeof c==='object'?c:{};const seen=new Set(),modes=[],keys=Object.keys(CONN_PAL);
+  (Array.isArray(c.modes)?c.modes:DEF_CONN.modes).forEach((m,i)=>{if(!m||typeof m!=='object')return;
+    const n=String(m.n||'').replace(/[,;+\/\\<>"'&]/g,'').trim().slice(0,30);
+    if(!n||n.toLowerCase()==='direct'||seen.has(n.toLowerCase()))return;seen.add(n.toLowerCase());
+    modes.push({n,a:String(m.a||'').replace(/[<>]/g,'').trim().slice(0,80),c:CONN_PAL[m.c]?m.c:keys[i%keys.length]})});
+  return {modes:modes.slice(0,12),style:['via','plain','through'].includes(c.style)?c.style:'via',sep:c.sep==='comma'?'comma':'plus',direct:['combined','always','never'].includes(c.direct)?c.direct:'combined'};
+}
+function parseConn(txt,conn){
+  const out={modes:[],direct:false,unknown:[]};
+  String(txt||'').split(/[,;+\/]/).map(s=>s.trim()).filter(Boolean).forEach(t=>{const l=t.toLowerCase();
+    if(l==='direct'){out.direct=true;return}
+    const m=conn.modes.find(x=>x.n.toLowerCase()===l);if(m){if(!out.modes.includes(m))out.modes.push(m)}else if(out.unknown.length<3)out.unknown.push(t.slice(0,30))});
+  return out;
+}
+function connText(p,conn){
+  const sep=conn.sep==='comma'?', ':' + ',dir=conn.direct!=='never';
+  if(p.modes.length){const nm=p.modes.map(m=>m.n).join(sep);return (conn.style==='via'?'via '+nm:conn.style==='through'?'Through '+nm:nm)+(p.direct&&dir?sep+'direct':'')}
+  return conn.direct==='always'&&dir&&!p.unknown.length?'direct':'';
+}
+function connTag(p,conn){
+  const t=connText(p,conn),pal=p.modes.length?CONN_PAL[p.modes[0].c]:null;
+  return (t?'<span class="ctag" style="color:'+pal[0]+';background:'+pal[1]+';border-color:'+pal[2]+'">'+esc(t)+'</span>':'')+
+    (p.unknown.length?'<span class="ctag cwarn" title="This comment does not match a connection mode set in Settings">? '+esc(p.unknown.join(', '))+'</span>':'');
+}
+const DEF_SETTINGS={project:'',wit:'Application CI',map:{},currency:'',layout:'form',mapinfo:['std:crit'],conn:DEF_CONN,brand:{name:'IT ATLAS',logo:'',accent:'#0078d4'}};
 async function loadSettings(){
   let s={};
   try{const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);s=(await svc.getValue(SKEY,{scopeType:'Default'}))||{}}catch(e){s={}}
   const b=Object.assign({},DEF_SETTINGS.brand,s.brand||{});
   b.name=String(b.name||'IT ATLAS').slice(0,30);b.accent=/^#[0-9a-f]{6}$/i.test(b.accent)?b.accent:DEF_SETTINGS.brand.accent;
   b.logo=LOGO_RE.test(b.logo||'')?b.logo:'';
-  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',layout:s.layout==='standard'?'standard':'form',mapinfo:Array.isArray(s.mapinfo)?s.mapinfo.map(String).filter(x=>/^(std:(crit|dev|unit|owner|vendor)|wi:[A-Za-z0-9_.]{1,120})$/.test(x)).filter((x,i,l)=>l.indexOf(x)===i).slice(0,2):DEF_SETTINGS.mapinfo.slice(),brand:b};
+  return {project:String(s.project||''),wit:String(s.wit||DEF_SETTINGS.wit),map:(s.map&&typeof s.map==='object')?s.map:{},currency:CUR_RE.test(String(s.currency||''))?String(s.currency||''):'',layout:s.layout==='standard'?'standard':'form',conn:cleanConn(s.conn),mapinfo:Array.isArray(s.mapinfo)?s.mapinfo.map(String).filter(x=>/^(std:(crit|dev|unit|owner|vendor)|wi:[A-Za-z0-9_.]{1,120})$/.test(x)).filter((x,i,l)=>l.indexOf(x)===i).slice(0,2):DEF_SETTINGS.mapinfo.slice(),brand:b};
 }
 async function saveSettings(s){const svc=await VSS.getService(VSS.ServiceIds.ExtensionData);await svc.setValue(SKEY,s,{scopeType:'Default'})}
 /* Only project administrators and members of administrator groups may change settings. Checks "Edit project-level information". */
@@ -106,7 +134,7 @@ const nVS=v=>{const s=txt(v);return /out of|not support|unsupported|no longer|en
 const nRA=v=>{const s=txt(v);return /approved|accepted/i.test(s)&&!/not /i.test(s)?'Approved':/pending|submitted|review/i.test(s)?'Pending':/not required|n\/a|none required/i.test(s)?'Not required':/none|rejected|declined/i.test(s)?'None':''};
 const slugOf=id=>String(id);
 /* ---------- load the Application CIs ---------- */
-let APPS=[],BYID=Object.create(null),FIELDS_FOUND=[],MAP={};
+let APPS=[],BYID=Object.create(null),LINKC=Object.create(null),FIELDS_FOUND=[],MAP={};
 async function listFields(project,wit){
   const r=await api(encodeURIComponent(project)+'/_apis/wit/workitemtypes/'+encodeURIComponent(wit)+'/fields?api-version=6.0');
   return (r.value||[]).map(f=>({name:f.name,referenceName:f.referenceName})).sort((a,b)=>a.name.localeCompare(b.name));
@@ -185,14 +213,15 @@ async function loadApps(settings){
       trl:g('trl'),rt:g('rt'),das:g('das'),rf:g('rf'),rs:g('rs'),desc:g('desc'),stack:g('stack'),
       deps:[],used:[],raw:x.fields||{},_rel:x.relations||[]};
   });
-  BYID=Object.create(null);APPS.forEach(a=>{BYID[a.id]=a});
+  BYID=Object.create(null);LINKC=Object.create(null);APPS.forEach(a=>{BYID[a.id]=a});
   /* "A's Predecessor = B" means A depends on B. Azure DevOps stores the matching Successor link on B. */
   const idOf=u=>{const m=/workItems\/(\d+)$/i.exec(String(u||''));return m?+m[1]:0};
   APPS.forEach(a=>{
     a._rel.forEach(r=>{
       const t=BYID[idOf(r.url)];if(!t||t===a)return;
-      if(r.rel==='System.LinkTypes.Dependency-Reverse'&&!a.deps.includes(t.id))a.deps.push(t.id);
-      else if(r.rel==='System.LinkTypes.Dependency-Forward'&&!t.deps.includes(a.id))t.deps.push(a.id);
+      const cm=String((r.attributes&&r.attributes.comment)||'').slice(0,200);
+      if(r.rel==='System.LinkTypes.Dependency-Reverse'){if(cm)LINKC[a.id+'>'+t.id]=cm;if(!a.deps.includes(t.id))a.deps.push(t.id)}
+      else if(r.rel==='System.LinkTypes.Dependency-Forward'){if(cm&&!LINKC[t.id+'>'+a.id])LINKC[t.id+'>'+a.id]=cm;if(!t.deps.includes(a.id))t.deps.push(a.id)}
     });
   });
   APPS.forEach(a=>{a.deps.forEach(i=>BYID[i].used.push(a.id))});

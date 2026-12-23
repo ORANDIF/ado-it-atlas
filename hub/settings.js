@@ -27,6 +27,7 @@ function view(){
       const sel=FIELDS_LIST.some(x=>x.referenceName===c)||!c?FIELDS_LIST:FIELDS_LIST.concat([{name:c,referenceName:c}]);
       return '<div class="fr'+(!c&&f.req?' need':'')+'"><span class="t"><b>'+esc(f.label)+(f.req?' <span class="pill n" style="height:18px;font-size:10.5px;padding:0 7px">Required</span>':'')+'</b><small>'+st+'</small></span><select class="sel" data-map="'+f.id+'" aria-label="Field for '+esc(f.label)+'"><option value="">Not mapped</option>'+sel.map(x=>'<option value="'+esc(x.referenceName)+'"'+(x.referenceName===c?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>'}).join('')+'</div>'+
     '<div class="sfoot"><button class="cbtn fill" data-do="save">Save</button><button class="cbtn" data-do="redetect">Match by name again</button><span id="savemsg" role="status"></span></div>','b12')+'</div>';
+  h+='<div class="bgrid" style="margin-top:14px">'+connPanel()+'</div>';
   h+='<div class="bgrid" style="margin-top:14px">'+panel('Saying “this application needs that one”','',
     '<div class="sbody"><ol class="steps"><li><span>Open the application that <b>needs</b> something, for example <b>Customer Portal</b>.</span></li><li><span>Under <b>Related Work</b>, choose <b>Add link</b> and the link type <b>Predecessor</b>.</span></li><li><span>Pick the application it needs, for example <b>API Gateway</b>, and save.</span></li></ol><div class="diag"><div class="bx">Customer Portal</div><div class="ar"><b>Predecessor</b>“I need this one”</div><div class="bx">API Gateway</div></div><p style="margin:10px 0 0;color:var(--label2);font-size:13.5px">Predecessor means the one I need. IT ATLAS then shows <b style="color:var(--label)">Depends on: API Gateway</b> on Customer Portal and <b style="color:var(--label)">Used by: Customer Portal</b> on API Gateway. Azure DevOps adds the matching Successor itself.</p></div>','b7')+
     panel('Status colours','how each application is rated','<div class="sbody">'+[['Out of support','Vendor status is Out of support, or Infrastructure Risk is Yes'],['Extended support','Vendor status is Extended support'],['Ends within 12 months','Supported, but support ends within 365 days'],['Vendor supported','Third-party, supported, more than 12 months left'],['Not applicable','Developed in-house'],['Not assessed','Type or status is empty']].map(([k,v])=>'<div class="cl"><i style="background:'+(k==='Not assessed'?'var(--silver)':STC[k])+'"></i><span><b>'+(k==='Not applicable'?'In-house':k)+'</b><small>'+v+'</small></span></div>').join('')+'</div>','b5')+'</div>';
@@ -50,11 +51,29 @@ function miSel(id,i){
   const extra=cur&&!known.includes(cur)&&!wi.some(x=>x[0]===cur)?[[cur,cur.slice(3)]]:[];
   return '<select class="sel" id="'+id+'" aria-label="Box detail '+(i+1)+'"><option value="">'+(i?'Second detail: none':'First detail: none')+'</option>'+MISTD.concat(wi,extra).map(([v,n])=>'<option value="'+esc(v)+'"'+(v===cur?' selected':'')+'>'+esc(n)+'</option>').join('')+'</select>';
 }
+function connPrev(){
+  const el=$('#cprev');if(!el)return;const cn=cleanConn(DRAFT.conn),ms=cn.modes,a=ms[0]||{n:'ESB',c:'purple'},b=ms[1]||{n:'Kafka',c:'blue'};
+  const ex=[['Comment: '+a.n,{modes:[a],direct:false,unknown:[]}],['Comment: '+a.n+', Direct',{modes:[a],direct:true,unknown:[]}],['Comment: '+a.n+', '+b.n,{modes:[a,b],direct:false,unknown:[]}],['No comment',{modes:[],direct:false,unknown:[]}],['Comment: Unknown',{modes:[],direct:false,unknown:['Unknown']}]];
+  el.innerHTML=ex.map(([l,p])=>'<div class="cpr"><span>'+esc(l)+'</span><span>'+(connTag(p,cn)||'<span class="m">no tag</span>')+'</span></div>').join('');
+}
+function connPanel(){
+  const c=DRAFT.conn,sel=(id,v,o)=>'<select class="sel" id="'+id+'" aria-label="'+id+'">'+o.map(([k,t])=>'<option value="'+k+'"'+(k===v?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select>';
+  const rows=c.modes.map((m,i)=>'<div class="cmr"><input class="tf" data-cm="n:'+i+'" value="'+esc(m.n)+'" maxlength="30" placeholder="Mode, for example ESB" aria-label="Mode name"><input class="tf" data-cm="a:'+i+'" value="'+esc(m.a)+'" maxlength="80" placeholder="Application name (optional)" aria-label="Application name"><select class="sel" data-cm="c:'+i+'" aria-label="Colour">'+Object.entries(CONN_PAL).map(([k,p])=>'<option value="'+k+'"'+(k===m.c?' selected':'')+'>'+p[3]+'</option>').join('')+'</select><button class="cbtn" data-do="cm-rm:'+i+'" aria-label="Remove mode">Remove</button></div>').join('');
+  setTimeout(connPrev,0);
+  return panel('Connection modes','how a dependency is routed, shown as a tag on the map and lists',
+    '<div class="sbody"><p class="bnote">On the application that <b>depends</b> on another, open Related Work, edit the Predecessor link, and type only the mode in its comment, for example <b>ESB</b>. Use a comma for several, for example <b>ESB, Direct</b>. A link with no comment is treated as direct. Text that matches no mode here shows as a warning tag.</p>'+
+    '<div class="cmh"><span>Mode</span><span>Application (matches by name, optional)</span><span>Colour</span><span></span></div>'+(rows||'<p class="bnote">No modes yet. Links keep working and show no tag.</p>')+
+    '<div class="sfoot" style="border:0;padding:8px 0 0"><button class="cbtn" data-do="cm-add"'+(c.modes.length>=12?' disabled':'')+'>Add mode</button></div></div>'+
+    fr('Tag wording','“via ESB”, “ESB” or “Through ESB”.',sel('cstyle',c.style,[['via','via ESB'],['plain','ESB'],['through','Through ESB']]))+
+    fr('When there are several','Separator between modes.',sel('csep',c.sep,[['plus','via ESB + Kafka'],['comma','via ESB, Kafka']]))+
+    fr('Direct links','When to show “direct” as a tag. Direct is understood when the comment is empty or says Direct.',sel('cdir',c.direct,[['combined','Next to a mode only'],['always','Always'],['never','Never']]))+
+    '<div class="sbody"><div class="cmh"><span>Preview</span></div><div id="cprev"></div><p class="bnote">If a mode has an application name, that application’s page lists every connection through it.</p></div>','b12');
+}
 async function loadLists(){await loadTypes();await loadFields()}
 async function save(){
   const msg=$('#savemsg');msg.textContent='Saving…';
   try{
-    const out={project:DRAFT.project,wit:DRAFT.wit,layout:DRAFT.layout,mapinfo:DRAFT.mapinfo,map:DRAFT.map,currency:DRAFT.currency,brand:DRAFT.brand};
+    const out={project:DRAFT.project,wit:DRAFT.wit,layout:DRAFT.layout,mapinfo:DRAFT.mapinfo,conn:cleanConn(DRAFT.conn),map:DRAFT.map,currency:DRAFT.currency,brand:DRAFT.brand};
     await saveSettings(out);applyBrand(DRAFT.brand);msg.textContent='Saved. Open IT ATLAS again to see the change.';toast('Settings saved.');
   }catch(e){msg.textContent='Could not save: '+e.message}
 }
@@ -64,6 +83,8 @@ document.addEventListener('click',async e=>{
   if(k==='accent'){DRAFT.brand.accent=v;applyBrand(DRAFT.brand);draw(1)}
   else if(k==='blogo-rm'){DRAFT.brand.logo='';draw(1)}
   else if(k==='brand-reset'){DRAFT.brand=Object.assign({},DEF_SETTINGS.brand);DRAFT.currency='';applyBrand(DRAFT.brand);draw(1)}
+  else if(k==='cm-add'){if(DRAFT.conn.modes.length<12){DRAFT.conn.modes.push({n:'',a:'',c:Object.keys(CONN_PAL)[DRAFT.conn.modes.length%6]});draw(1)}}
+  else if(k==='cm-rm'){DRAFT.conn.modes.splice(+v,1);draw(1)}
   else if(k==='redetect'){DRAFT.map={};draw(1)}
   else if(k==='save')save();
 });
@@ -78,6 +99,8 @@ document.addEventListener('change',async e=>{
   else if(t.id==='blogo'){const f=t.files[0];if(!f)return;if(f.size>300*1024){toast('That file is over 300 KB.');return}const fr=new FileReader();fr.onload=()=>{const d=String(fr.result);if(!LOGO_RE.test(d)){toast('Use a PNG, JPEG, WebP or SVG file.');return}DRAFT.brand.logo=d;draw(1)};fr.readAsDataURL(f)}
   else if(t.id==='sproj'){DRAFT.project=t.value;DRAFT.map={};await loadTypes();if(TYPES.length&&!TYPES.includes(DRAFT.wit))DRAFT.wit=TYPES.includes('Application CI')?'Application CI':TYPES[0];await loadFields();draw(1)}
   else if(t.id==='mi0'||t.id==='mi1'){const a=[$('#mi0').value,$('#mi1').value].filter(Boolean);DRAFT.mapinfo=a.filter((x,i)=>a.indexOf(x)===i)}
+  else if(t.dataset&&t.dataset.cm){const [f,i]=t.dataset.cm.split(':'),m=DRAFT.conn.modes[+i];if(m){if(f==='n')m.n=t.value.replace(/[,;+\/\\<>"'&]/g,'').slice(0,30);else if(f==='a')m.a=t.value.slice(0,80);else if(f==='c'&&CONN_PAL[t.value])m.c=t.value}connPrev()}
+  else if(t.id==='cstyle'||t.id==='csep'||t.id==='cdir'){DRAFT.conn[t.id==='cstyle'?'style':t.id==='csep'?'sep':'direct']=t.value;connPrev()}
   else if(t.id==='slay'){DRAFT.layout=t.value==='standard'?'standard':'form'}
   else if(t.id==='swit'){DRAFT.wit=t.value;DRAFT.map={};await loadFields();draw(1)}
   else if(t.dataset.map){DRAFT.map[t.dataset.map]=t.value;draw(1)}
